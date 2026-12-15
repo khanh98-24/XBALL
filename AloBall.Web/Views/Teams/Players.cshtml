@@ -1,0 +1,843 @@
+@model IEnumerable<AloBall.Web.Data.Entities.Player>
+@{
+    var team = ViewBag.Team as AloBall.Web.Data.Entities.Team;
+    ViewData["Title"] = $"Danh sách Thành viên - {team?.Name}";
+    bool isManager = ViewBag.IsManager ?? false;
+    string currentUserId = ViewBag.CurrentUserId as string ?? "";
+    var memberRoles = ViewBag.MemberRoles as Dictionary<string, AloBall.Web.Data.Entities.TeamRole> ?? new();
+}
+
+@await Html.PartialAsync("_TeamNavigation", team!.Id)
+@if (!isManager) { <div class="read-only-note">Bạn có thể xem hồ sơ cầu thủ. Lãnh đội phụ trách cập nhật thông tin.</div> }
+
+<div class="page-heading">
+    <div><span class="eyebrow">ĐỘI HÌNH · @team?.Name</span><h1>Những người cùng màu áo.</h1><p>@Model.Count() cầu thủ · Hồ sơ, số áo và thông tin đặt áo của đội.</p></div>
+    @if (isManager)
+    {
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-success btn-sm shadow-sm fw-bold d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#teamInviteCodeModal" style="min-height: 38px;">
+                <i data-lucide="key" class="me-1" aria-hidden="true"></i> Mã mời vào đội
+            </button>
+            <button class="btn btn-primary btn-sm shadow-sm fw-bold d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#bulkAddModal" style="min-height: 38px;">
+                <i data-lucide="zap" class="me-1 text-warning" aria-hidden="true"></i> Thêm nhanh (30s)
+            </button>
+            <button class="btn btn-arena-outline btn-sm" data-bs-toggle="modal" data-bs-target="#importExcelModal">
+                <i data-lucide="file-up" class="me-1" aria-hidden="true"></i> Nhập từ Excel
+            </button>
+            <a asp-controller="Sheets" asp-action="ExportPlayers" asp-route-teamId="@team?.Id" class="btn btn-arena-outline btn-sm">
+                <i data-lucide="file-down" class="me-1" aria-hidden="true"></i> Xuất Excel
+            </a>
+            <a asp-action="PlayerEditor" asp-route-teamId="@team?.Id" class="btn btn-arena-outline btn-sm">
+                <i data-lucide="user-plus" class="me-1" aria-hidden="true"></i> Thêm cầu thủ
+            </a>
+        </div>
+    }
+    else
+    {
+        <div>
+            <a asp-action="Messages" asp-route-teamId="@team?.Id" class="btn btn-arena-primary btn-sm shadow-sm">
+                <i data-lucide="message-square-text" class="me-1" aria-hidden="true"></i> Liên hệ Đội trưởng
+            </a>
+        </div>
+    }
+</div>
+
+
+<!-- Thanh tìm kiếm, lọc nhanh & Chế độ xem Windows Explorer -->
+<div class="arena-card p-2 mb-3">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 col-md-5">
+            <div class="input-group">
+                <span class="input-group-text bg-white border-end-0 text-muted"><i data-lucide="search" aria-hidden="true"></i></span>
+                <input type="text" id="memberSearch" class="form-control border-start-0" placeholder="Tìm theo tên cầu thủ, tên in áo, số áo..." oninput="filterMembers()" onkeydown="if(event.key==='Enter'){event.preventDefault();filterMembers();}" />
+                <button type="button" id="btnSearchMembers" class="btn btn-arena-primary px-3" onclick="filterMembers()">Tìm</button>
+                <button type="button" id="btnClearMemberFilter" class="btn btn-outline-secondary d-none" onclick="clearMemberFilters()" title="Xóa bộ lọc">Xóa lọc</button>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <select id="statusFilter" class="form-select" onchange="filterMembers()">
+                <option value="all" selected>Tất cả (@Model.Count())</option>
+                <option value="active">Đang đá</option>
+                <option value="inactive">Nghỉ / Tạm dừng</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <select id="positionFilter" class="form-select" onchange="filterMembers()">
+                <option value="all">Tất cả vị trí</option>
+                <option value="tiền đạo">Tiền đạo</option>
+                <option value="tiền vệ">Tiền vệ</option>
+                <option value="hậu vệ">Hậu vệ</option>
+                <option value="thủ môn">Thủ môn</option>
+            </select>
+        </div>
+        <!-- Bộ chọn 7 Chế độ xem phong cách Windows File Explorer -->
+        <div class="col-12 col-md-3">
+            <div class="dropdown">
+                <button class="btn btn-arena-outline w-100 dropdown-toggle d-flex align-items-center justify-content-between text-truncate" type="button" id="rosterViewModeBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span id="activeViewModeLabel" class="text-truncate"><i data-lucide="table" class="text-primary me-1" aria-hidden="true"></i> Chi tiết</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2" aria-labelledby="rosterViewModeBtn">
+                    <li><h6 class="dropdown-header text-uppercase text-muted" style="font-size: 10px; letter-spacing: 1px;">Chế độ xem</h6></li>
+                    <li><button class="dropdown-item d-flex align-items-center gap-2 view-mode-item active bg-light" type="button" data-mode="details" onclick="setRosterViewMode('details')"><i data-lucide="table" class="text-primary" aria-hidden="true"></i> <span>Chi tiết (Details) <small class="text-muted">(Mặc định)</small></span></button></li>
+                    <li><button class="dropdown-item d-flex align-items-center gap-2 view-mode-item" type="button" data-mode="content" onclick="setRosterViewMode('content')"><i data-lucide="file-text" class="text-primary" aria-hidden="true"></i> <span>Nội dung (Content)</span></button></li>
+                    <li><button class="dropdown-item d-flex align-items-center gap-2 view-mode-item" type="button" data-mode="list" onclick="setRosterViewMode('list')"><i data-lucide="list" class="text-primary" aria-hidden="true"></i> <span>Danh sách (List)</span></button></li>
+                    <li><button class="dropdown-item d-flex align-items-center gap-2 view-mode-item" type="button" data-mode="tiles" onclick="setRosterViewMode('tiles')"><i data-lucide="layout-grid" class="text-primary" aria-hidden="true"></i> <span>Ô gạch (Tiles)</span></button></li>
+                    <li><button class="dropdown-item d-flex align-items-center gap-2 view-mode-item" type="button" data-mode="large-icons" onclick="setRosterViewMode('large-icons')"><i data-lucide="layout-grid" class="text-primary" aria-hidden="true"></i> <span>Biểu tượng lớn (Large icons)</span></button></li>
+                    <li><button class="dropdown-item d-flex align-items-center gap-2 view-mode-item" type="button" data-mode="medium-icons" onclick="setRosterViewMode('medium-icons')"><i data-lucide="grid-3x3" class="text-primary" aria-hidden="true"></i> <span>Biểu tượng vừa (Medium icons)</span></button></li>
+                    <li><button class="dropdown-item d-flex align-items-center gap-2 view-mode-item" type="button" data-mode="small-icons" onclick="setRosterViewMode('small-icons')"><i data-lucide="grid-3x3" class="text-primary" aria-hidden="true"></i> <span>Biểu tượng nhỏ (Small icons)</span></button></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Container 7 Chế độ xem Roster -->
+<div id="rosterViewContainer" class="roster-view-container mode-details">
+    <!-- View Mode: Details (Bảng chi tiết Table) -->
+    <div class="roster-details-table arena-card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr class="small text-muted text-uppercase">
+                        <th class="ps-3" style="width: 70px;">Số áo</th>
+                        <th>Cầu thủ</th>
+                        <th>Vị trí</th>
+                        <th>Tên in áo</th>
+                        <th>Size Áo / Quần</th>
+                        <th>Thể hình</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end pe-3" style="min-width: 140px;">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="memberTableBody">
+                    @foreach (var p in Model)
+                    {
+                        <tr class="roster-filterable member-row" data-name="@p.FullName.ToLower()" data-shirt="@(p.ShirtName?.ToLower() ?? "")" data-number="@(p.KitNumber?.ToString() ?? "")" data-pos="@(p.Position?.ToLower() ?? "")" data-active="@(p.IsActive ? "active" : "inactive")">
+                            <td class="ps-3">
+                                <span class="badge bg-secondary-subtle text-secondary border px-2 py-1 fw-bold fs-6">
+                                    @(p.KitNumber?.ToString() ?? "-")
+                                </span>
+                            </td>
+                            <td>
+                                <div>
+                                    <div class="d-flex align-items-center flex-wrap gap-1">
+                                        <a href="/cau-thu/@p.Id" class="fw-bold text-dark text-decoration-none hover-primary d-inline-flex align-items-center gap-1" title="Xem hồ sơ cầu thủ">
+                                            @p.FullName <i data-lucide="external-link" class="small text-muted" aria-hidden="true"></i>
+                                        </a>
+                                        <span id="ps-inline-@p.Id" class="ms-1">
+                                            @await Html.PartialAsync("_PlayStyleBadges", p.PlayStyles)
+                                        </span>
+                                    </div>
+                                </div>
+                                @if (!string.IsNullOrEmpty(p.LinkedUserId))
+                                {
+                                    <small class="text-success">Đã liên kết tài khoản</small>
+                                }
+                                else
+                                {
+                                    <small class="text-warning-emphasis"><i data-lucide="user-minus" aria-hidden="true"></i> Chưa nhận hồ sơ</small>
+                                }
+                            </td>
+                            <td><span class="text-muted">@(p.Position ?? "Chưa đặt")</span></td>
+                            <td><code class="text-dark fw-bold">@(p.ShirtName ?? "-")</code></td>
+                            <td>
+                                <span class="badge bg-light text-dark border">Áo: @(p.ShirtSize ?? "-")</span>
+                                <span class="badge bg-light text-dark border">Quần: @(p.ShortSize ?? "-")</span>
+                            </td>
+                            <td class="small text-muted">
+                                @(p.HeightCm.HasValue ? $"{p.HeightCm}cm" : "-") / @(p.WeightKg.HasValue ? $"{p.WeightKg}kg" : "-")
+                            </td>
+                            <td>
+                                @{
+                                    bool canChangeAvail = isManager || (!string.IsNullOrEmpty(currentUserId) && p.LinkedUserId == currentUserId);
+                                    var availStatus = p.AvailabilityStatus;
+                                    string availBadge = availStatus == AloBall.Web.Data.Entities.PlayerAvailabilityStatus.Injured
+                                        ? "bg-danger-subtle text-danger border-danger-subtle"
+                                        : availStatus == AloBall.Web.Data.Entities.PlayerAvailabilityStatus.OnLeave
+                                            ? "bg-warning-subtle text-warning-emphasis border-warning-subtle"
+                                            : "bg-success-subtle text-success border-success-subtle";
+                                    string availText = availStatus == AloBall.Web.Data.Entities.PlayerAvailabilityStatus.Injured
+                                        ? "Chấn thương"
+                                        : availStatus == AloBall.Web.Data.Entities.PlayerAvailabilityStatus.OnLeave ? "Tạm nghỉ" : "Sẵn sàng";
+                                }
+                                <div class="d-flex flex-column gap-1 align-items-start">
+                                    @if (canChangeAvail && p.IsActive)
+                                    {
+                                        <select class="form-select form-select-sm js-player-availability @availBadge"
+                                                style="min-width: 120px; font-size: 0.78rem; font-weight: 600;"
+                                                data-player-id="@p.Id"
+                                                onchange="updatePlayerAvailability('@team?.Id', '@p.Id', this.value, this)">
+                                            <option value="0" selected="@(availStatus == AloBall.Web.Data.Entities.PlayerAvailabilityStatus.Available)">Sẵn sàng</option>
+                                            <option value="1" selected="@(availStatus == AloBall.Web.Data.Entities.PlayerAvailabilityStatus.Injured)">Chấn thương</option>
+                                            <option value="2" selected="@(availStatus == AloBall.Web.Data.Entities.PlayerAvailabilityStatus.OnLeave)">Tạm nghỉ</option>
+                                        </select>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge @(p.IsActive ? availBadge : "bg-secondary-subtle text-secondary") border px-2 py-1">
+                                            @(p.IsActive ? availText : "Nghỉ đá")
+                                        </span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="text-end pe-3">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <button type="button" class="btn btn-warning btn-sm fw-bold px-2 py-1 shadow-sm text-dark d-inline-flex align-items-center gap-1" onclick="openPlayerCardModal('@p.Id')" title="Xem Miniface">
+                                        <i data-lucide="id-card" aria-hidden="true"></i> <span class="d-none d-sm-inline">Miniface</span>
+                                    </button>
+                                    <a href="/cau-thu/@p.Id" class="btn btn-arena-outline btn-sm py-1 px-2" title="Xem hồ sơ cá nhân">
+                                        <i data-lucide="eye" aria-hidden="true"></i>
+                                    </a>
+                                    @if(isManager) {
+                                        <button type="button" class="btn btn-outline-info btn-sm fw-bold px-2 py-1 text-nowrap d-inline-flex align-items-center gap-1 fc27-btn-assign-ps" onclick="openPlayStyleModal('@p.Id', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(p.FullName))', '@(p.PlayStyles ?? "")')" title="Gán kỹ năng Xball PlayStyles">
+                                            <i data-lucide="gem" aria-hidden="true"></i> <span class="d-none d-md-inline">Kỹ năng</span>
+                                        </button>
+                                        @if (!string.IsNullOrEmpty(p.LinkedUserId))
+                                        {
+                                            var curRole = memberRoles.TryGetValue(p.LinkedUserId, out var r) ? r : AloBall.Web.Data.Entities.TeamRole.Member;
+                                            <a asp-action="Messages" asp-route-teamId="@team?.Id" asp-route-contactUserId="@p.LinkedUserId" class="btn btn-arena-outline btn-sm py-1 px-2" title="Nhắn tin cho cầu thủ"><i data-lucide="message-circle" aria-hidden="true"></i></a>
+                                            @if (curRole == AloBall.Web.Data.Entities.TeamRole.Owner)
+                                            {
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 text-nowrap">Chủ đội</span>
+                                            }
+                                            else
+                                            {
+                                                <form asp-action="UpdateMemberTeamRole" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="teamId" value="@team?.Id" />
+                                                    <input type="hidden" name="playerId" value="@p.Id" />
+                                                    <select name="role" class="form-select form-select-sm py-1 px-2" style="min-width: 112px; font-size: 0.78rem; font-weight: 600;" title="Phân công chức vụ trong đội (1 chạm)" onchange="this.form.submit()">
+                                                        <option value="0" selected="@(curRole == AloBall.Web.Data.Entities.TeamRole.Member)">Thành viên</option>
+                                                        <option value="3" selected="@(curRole == AloBall.Web.Data.Entities.TeamRole.Treasurer)">Thủ quỹ</option>
+                                                        <option value="4" selected="@(curRole == AloBall.Web.Data.Entities.TeamRole.Statistician)">Thống kê</option>
+                                                        <option value="1" selected="@(curRole == AloBall.Web.Data.Entities.TeamRole.Manager)">Lãnh đội</option>
+                                                    </select>
+                                                </form>
+                                            }
+                                        }
+                                        <a asp-action="PlayerEditor" asp-route-teamId="@team?.Id" asp-route-id="@p.Id" class="btn btn-arena-outline btn-sm py-1 px-2 text-nowrap" title="Chỉnh sửa thông tin">Sửa</a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- View Modes: Content, List, Tiles, Large icons, Medium icons, Small icons -->
+    <div class="roster-grid" id="rosterGridContainer">
+        @foreach (var p in Model)
+        {
+            <div class="roster-filterable roster-item-card" data-name="@p.FullName.ToLower()" data-shirt="@(p.ShirtName?.ToLower() ?? "")" data-number="@(p.KitNumber?.ToString() ?? "")" data-pos="@(p.Position?.ToLower() ?? "")" data-active="@(p.IsActive ? "active" : "inactive")">
+                <!-- Avatar & Kit Number Badge -->
+                <a href="/cau-thu/@p.Id" class="card-avatar-wrap bg-light border d-flex align-items-center justify-content-center text-primary position-relative flex-shrink-0 text-decoration-none" title="Xem hồ sơ @p.FullName">
+                    @if (p.KitNumber.HasValue)
+                    {
+                        <strong class="fw-bold">@p.KitNumber</strong>
+                    }
+                    else
+                    {
+                        <i data-lucide="user" aria-hidden="true"></i>
+                    }
+                </a>
+
+                <!-- Main Info -->
+                <div class="roster-card-body flex-grow-1 min-w-0">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                        <h6 class="fw-bold mb-0 text-dark text-truncate d-flex align-items-center gap-1" title="@p.FullName">
+                            <a href="/cau-thu/@p.Id" class="text-decoration-none text-dark hover-primary text-truncate">@p.FullName</a>
+                            <span id="ps-grid-@p.Id">@await Html.PartialAsync("_PlayStyleBadges", p.PlayStyles)</span>
+                        </h6>
+                        <span class="badge @(p.IsActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary") border px-2 py-1 card-status-badge">
+                            @(p.IsActive ? "Đang đá" : "Nghỉ")
+                        </span>
+                    </div>
+
+                    <div class="card-pos-badge mb-1">
+                        <small class="text-muted">@(p.Position ?? "Cầu thủ")</small>
+                        @if (!string.IsNullOrEmpty(p.LinkedUserId))
+                        {
+                            <span class="badge bg-success-subtle text-success border ms-1" style="font-size: 9px;" title="Đã liên kết tài khoản">Liên kết</span>
+                        }
+                    </div>
+
+                    <!-- Shirt details (for Content and Tiles mode) -->
+                    <div class="card-shirt-spec small text-muted mb-1" style="font-size: 11px;">
+                        <span>In áo: <strong class="text-dark">@(p.ShirtName ?? "-")</strong></span>
+                        @if (!string.IsNullOrEmpty(p.ShirtSize) || !string.IsNullOrEmpty(p.ShortSize))
+                        {
+                            <span class="ms-1">· Size: @(p.ShirtSize ?? "-")/@(p.ShortSize ?? "-")</span>
+                        }
+                    </div>
+
+                    <!-- Physical details (for Content mode) -->
+                    @if (p.HeightCm.HasValue || p.WeightKg.HasValue)
+                    {
+                        <div class="card-body-specs small text-muted" style="font-size: 11px;">
+                            <span>Thể hình: @(p.HeightCm.HasValue ? $"{p.HeightCm}cm" : "-") / @(p.WeightKg.HasValue ? $"{p.WeightKg}kg" : "-")</span>
+                        </div>
+                    }
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="card-action-btn mt-2 mt-sm-0 flex-shrink-0 d-flex flex-wrap gap-1 align-items-center">
+                    <button type="button" class="btn btn-warning btn-sm fw-bold py-1 px-2 text-dark shadow-sm" onclick="openPlayerCardModal('@p.Id')" title="Xem Miniface" style="font-size: 11px;">
+                        <i data-lucide="id-card" class="me-1" aria-hidden="true"></i>Miniface
+                    </button>
+                    <a href="/cau-thu/@p.Id" class="btn btn-arena-outline btn-sm py-1 px-2" style="font-size: 11px;" title="Xem hồ sơ cá nhân">
+                        <i data-lucide="eye" aria-hidden="true"></i>
+                    </a>
+                    @if (isManager)
+                    {
+                        <button type="button" class="btn btn-outline-info btn-sm fw-bold py-1 px-2 text-nowrap fc27-btn-assign-ps" onclick="openPlayStyleModal('@p.Id', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(p.FullName))', '@(p.PlayStyles ?? "")')" title="Gán kỹ năng Xball PlayStyles" style="font-size: 11px;">
+                            <i data-lucide="gem" class="me-1" aria-hidden="true"></i>Kỹ năng
+                        </button>
+                        @if (!string.IsNullOrEmpty(p.LinkedUserId))
+                        {
+                            var curRoleCard = memberRoles.TryGetValue(p.LinkedUserId, out var rc) ? rc : AloBall.Web.Data.Entities.TeamRole.Member;
+                            <a asp-action="Messages" asp-route-teamId="@team?.Id" asp-route-contactUserId="@p.LinkedUserId" class="btn btn-arena-outline btn-sm py-1 px-2" style="font-size: 11px;" title="Nhắn tin cho cầu thủ">
+                                <i data-lucide="message-circle" aria-hidden="true"></i>
+                            </a>
+                            @if (curRoleCard == AloBall.Web.Data.Entities.TeamRole.Owner)
+                            {
+                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 text-nowrap">Chủ đội</span>
+                            }
+                            else
+                            {
+                                <form asp-action="UpdateMemberTeamRole" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="teamId" value="@team?.Id" />
+                                    <input type="hidden" name="playerId" value="@p.Id" />
+                                    <select name="role" class="form-select form-select-sm py-1 px-2" style="min-width: 105px; font-size: 11px; font-weight: 600;" title="Phân công chức vụ trong đội" onchange="this.form.submit()">
+                                        <option value="0" selected="@(curRoleCard == AloBall.Web.Data.Entities.TeamRole.Member)">Thành viên</option>
+                                        <option value="3" selected="@(curRoleCard == AloBall.Web.Data.Entities.TeamRole.Treasurer)">Thủ quỹ</option>
+                                        <option value="4" selected="@(curRoleCard == AloBall.Web.Data.Entities.TeamRole.Statistician)">Thống kê</option>
+                                        <option value="1" selected="@(curRoleCard == AloBall.Web.Data.Entities.TeamRole.Manager)">Lãnh đội</option>
+                                    </select>
+                                </form>
+                            }
+                        }
+                        <a asp-action="PlayerEditor" asp-route-teamId="@team?.Id" asp-route-id="@p.Id" class="btn btn-arena-outline btn-sm py-1 px-2" style="font-size: 11px;">
+                            <i data-lucide="square-pen" class="me-1" aria-hidden="true"></i>Sửa
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Empty state khi lọc không khớp cầu thủ nào (AB-11: đặt ngoài #rosterViewContainer để luôn hiển thị ở cả 7 chế độ xem) -->
+<div id="memberEmptyState" class="arena-card p-4 text-center d-none mt-2">
+    <i data-lucide="search" class="text-muted" style="font-size: 2rem;" aria-hidden="true"></i>
+    <h6 class="fw-bold text-dark mt-2 mb-1">Không tìm thấy cầu thủ</h6>
+    <p class="small text-muted mb-3" id="memberEmptyStateDetail">Không có hồ sơ nào khớp với từ khóa hoặc bộ lọc hiện tại.</p>
+    <button type="button" class="btn btn-arena-outline btn-sm" onclick="clearMemberFilters()">
+        <i data-lucide="x-circle" class="me-1" aria-hidden="true"></i> Xóa bộ lọc
+    </button>
+</div>
+
+<!-- Modal Thêm Cầu Thủ -->
+@if (isManager)
+{
+    <div class="modal fade" id="addPlayerModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Thêm Cầu Thủ Mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form asp-action="AddPlayer" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="teamId" value="@team?.Id" />
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Họ và tên <span class="text-danger">*</span></label>
+                            <input type="text" name="fullName" class="form-control" placeholder="Nguyễn Văn A" required />
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-4">
+                                <label class="form-label fw-semibold">Số áo</label>
+                                <input type="number" name="kitNumber" class="form-control" placeholder="10" />
+                            </div>
+                            <div class="col-8">
+                                <label class="form-label fw-semibold">Vị trí</label>
+                                <input type="text" name="position" class="form-control" placeholder="Tiền đạo, Tiền vệ..." />
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Tên in trên áo</label>
+                            <input type="text" name="shirtName" class="form-control" placeholder="VAN A" />
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold">Size Áo</label>
+                                <select name="shirtSize" class="form-select">
+                                    <option value="">Chọn size</option>
+                                    <option value="S">S</option>
+                                    <option value="M">M</option>
+                                    <option value="L">L</option>
+                                    <option value="XL">XL</option>
+                                    <option value="XXL">XXL</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold">Size Quần</label>
+                                <select name="shortSize" class="form-select">
+                                    <option value="">Chọn size</option>
+                                    <option value="S">S</option>
+                                    <option value="M">M</option>
+                                    <option value="L">L</option>
+                                    <option value="XL">XL</option>
+                                    <option value="XXL">XXL</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-arena-outline" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-arena-primary">Lưu Cầu Thủ</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Thêm Nhanh Danh Sách (30 Giây) -->
+    <div class="modal fade" id="bulkAddModal" tabindex="-1" aria-labelledby="bulkAddModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title fw-bold" id="bulkAddModalLabel">
+                        Thêm Nhanh Đội Hình (30s)
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form asp-controller="Teams" asp-action="BulkAddRoster" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="teamId" value="@team?.Id" />
+                    <div class="modal-body">
+                        <p class="small text-muted mb-2">
+                            Dán hoặc gõ danh sách anh em trong đội (mỗi người 1 dòng, tối đa 20 người). Cầu thủ chưa cần tạo tài khoản ngay, vẫn ghi bàn, kiến tạo và điểm danh bình thường!
+                        </p>
+                        <div class="bg-light p-2 rounded small text-secondary mb-3 border">
+                            <strong>Định dạng hỗ trợ:</strong>
+                            <ul class="mb-0 ps-3">
+                                <li><code>Nguyễn Văn A</code></li>
+                                <li><code>10. Trần Tuấn (Tiền đạo)</code> hoặc <code>#7 Hoàng Nam - Tiền vệ</code></li>
+                                <li><code>Lê Văn C - 9 - ST</code></li>
+                            </ul>
+                        </div>
+                        <div class="mb-3">
+                            <label for="bulkRosterTextarea" class="form-label fw-bold small text-dark">Danh sách tên cầu thủ:</label>
+                            <textarea id="bulkRosterTextarea" name="rosterText" class="form-control font-monospace" rows="8" placeholder="Nguyễn Văn A - 10 - Tiền đạo&#10;Trần Văn B - 7 - Tiền vệ&#10;Lê Văn C - Thủ môn&#10;Phạm Văn D" oninput="previewBulkRoster()" required></textarea>
+                        </div>
+                        <div id="bulkRosterPreview" class="small rounded border p-2 bg-light d-none">
+                            <div class="fw-semibold mb-1" id="bulkRosterSummary"></div>
+                            <ul class="mb-0 ps-3" id="bulkRosterDetails"></ul>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" id="btnSubmitBulkRoster" class="btn btn-primary fw-bold px-4" style="min-height: 44px;">
+                            <i data-lucide="check-circle" class="me-1" aria-hidden="true"></i> Lưu Vào Đội Hình
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nhập Excel -->
+    <div class="modal fade" id="importExcelModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Nhập Danh Sách Cầu Thủ Từ Excel</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form asp-controller="Sheets" asp-action="PreviewImport" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="teamId" value="@team?.Id" />
+                    <div class="modal-body">
+                        <p class="small text-muted mb-3">
+                            Tải file Excel mẫu được xuất từ hệ thống để chỉnh sửa Tên in áo, Size áo/quần. Hệ thống sẽ mở bảng <strong>Xem trước (Preview)</strong> các thay đổi trước khi ghi dữ liệu.
+                        </p>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Chọn file Excel (.xlsx)</label>
+                            <input type="file" name="excelFile" class="form-control" accept=".xlsx" required />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-arena-outline" data-bs-dismiss="modal">Đóng</button>
+                        <button type="submit" class="btn btn-arena-primary">Tải lên & Xem trước</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Mã mời chung vào đội -->
+    <div class="modal fade" id="teamInviteCodeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Mã mời gia nhập @team?.Name</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">
+                        Gửi mã hoặc link dưới đây cho cầu thủ mới. Nếu tài khoản đã có thông tin hoặc từng đá đội khác, cầu thủ chỉ cần bấm <strong>Chấp nhận</strong> là vào đội ngay; nếu tài khoản mới, cầu thủ sẽ tự điền thông tin của mình rồi vào đội.
+                    </p>
+
+                    <div class="p-3 rounded-3 border text-center mb-3" style="background: rgba(16, 185, 129, 0.08);">
+                        <div class="small text-muted text-uppercase mb-1" style="letter-spacing: 0.08em;">Mã mời của đội</div>
+                        <div id="teamInviteCodeDisplay" class="fs-2 fw-bold" style="font-family: 'JetBrains Mono', monospace; letter-spacing: 0.1em;">@(team?.JoinInviteCode ?? "—")</div>
+                        <div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">
+                            <button type="button" class="btn btn-arena-primary btn-sm px-3 fw-bold" onclick="copyTeamInviteValue('code')">
+                                <i data-lucide="copy" class="me-1" aria-hidden="true"></i> Copy mã mời
+                            </button>
+                            <button type="button" class="btn btn-arena-outline btn-sm px-3" onclick="copyTeamInviteValue('link')">
+                                <i data-lucide="link" class="me-1" aria-hidden="true"></i> Copy link mời Zalo
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-muted fw-semibold">Link mời trực tiếp</label>
+                        <input type="text" id="teamInviteLinkInput" class="form-control form-control-sm" value="@(ViewBag.TeamInviteUrl as string ?? "")" readonly />
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top gap-2 flex-wrap">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="teamInviteEnabledSwitch" checked="@(team?.IsInviteCodeEnabled ?? true)" onchange="toggleTeamInviteCode(this.checked)" />
+                            <label class="form-check-label small fw-semibold" for="teamInviteEnabledSwitch">Cho phép vào đội bằng mã mời</label>
+                        </div>
+                        <button type="button" id="btnRegenerateTeamInvite" class="btn btn-outline-warning btn-sm" onclick="regenerateTeamInviteCode()">
+                            <i data-lucide="refresh-cw" class="me-1" aria-hidden="true"></i> Đổi mã mới
+                        </button>
+                    </div>
+
+                    <div id="teamInviteModalFeedback" class="d-none"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-arena-outline" data-bs-dismiss="modal">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    function removeVietnameseTones(str) {
+        if (!str) return '';
+        str = str.toLowerCase();
+        str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, "a");
+        str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, "e");
+        str = str.replace(/ì|í|ị|ỉ|ĩ/g, "i");
+        str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, "o");
+        str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, "u");
+        str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, "y");
+        str = str.replace(/đ/g, "d");
+        return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    const explicitPositionKeywords = [
+        'hau ve', 'trung ve', 'tien ve', 'tien dao', 'thu mon', 'ho cong', 'canh trai', 'canh phai',
+        'gk', 'cb', 'lb', 'rb', 'lwb', 'rwb', 'df', 'cdm', 'cm', 'cam', 'lm', 'rm', 'mf', 'lw', 'rw', 'st', 'cf', 'fw'
+    ];
+
+    function filterMembers() {
+        const searchInput = document.getElementById('memberSearch');
+        const statusSelect = document.getElementById('statusFilter');
+        const posSelect = document.getElementById('positionFilter');
+        const btnClear = document.getElementById('btnClearMemberFilter');
+        const emptyState = document.getElementById('memberEmptyState');
+        const emptyDetail = document.getElementById('memberEmptyStateDetail');
+
+        const rawQuery = searchInput ? searchInput.value.trim() : '';
+        const query = removeVietnameseTones(rawQuery);
+        const statusFilter = statusSelect ? statusSelect.value : 'all';
+        const posFilter = posSelect ? posSelect.value.toLowerCase() : 'all';
+        const isExplicitPosQuery = query.length > 0 && explicitPositionKeywords.some(k => query === k || (k.includes(' ') && query.includes(k)));
+        const hasActiveFilter = rawQuery.length > 0 || statusFilter !== 'all' || posFilter !== 'all';
+
+        if (btnClear) {
+            btnClear.classList.toggle('d-none', !hasActiveFilter);
+        }
+
+        let matchedRows = 0;
+        document.querySelectorAll('.roster-filterable').forEach(item => {
+            const rawName = item.getAttribute('data-name') || '';
+            const name = removeVietnameseTones(rawName);
+            const rawShirt = item.getAttribute('data-shirt') || '';
+            const shirt = removeVietnameseTones(rawShirt);
+            const num = item.getAttribute('data-number') || '';
+            const rawPos = item.getAttribute('data-pos') || '';
+            const pos = removeVietnameseTones(rawPos);
+            const active = item.getAttribute('data-active') || '';
+
+            const matchQuery = !query || name.includes(query) || shirt.includes(query) || num.includes(query) || (isExplicitPosQuery && pos.includes(query));
+            const matchStatus = (statusFilter === 'all') || (statusFilter === active);
+            const matchPos = (posFilter === 'all') || rawPos.includes(posFilter) || pos.includes(removeVietnameseTones(posFilter));
+
+            const isVisible = matchQuery && matchStatus && matchPos;
+            item.style.display = isVisible ? '' : 'none';
+            if (isVisible && item.classList.contains('member-row')) {
+                matchedRows++;
+            }
+        });
+
+        const totalRows = document.querySelectorAll('.member-row').length;
+        const detailsTable = document.querySelector('.roster-details-table');
+        const gridContainer = document.getElementById('rosterGridContainer');
+        if (emptyState) {
+            const showEmpty = totalRows > 0 && matchedRows === 0;
+            emptyState.classList.toggle('d-none', !showEmpty);
+            if (detailsTable) detailsTable.classList.toggle('d-none', showEmpty);
+            if (gridContainer) gridContainer.classList.toggle('d-none', showEmpty);
+            if (showEmpty && emptyDetail) {
+                emptyDetail.textContent = rawQuery
+                    ? `Không tìm thấy cầu thủ nào khớp với "${rawQuery}".`
+                    : 'Không tìm thấy cầu thủ nào khớp với bộ lọc hiện tại.';
+            }
+        }
+    }
+
+    function clearMemberFilters() {
+        const searchInput = document.getElementById('memberSearch');
+        const statusSelect = document.getElementById('statusFilter');
+        const posSelect = document.getElementById('positionFilter');
+        if (searchInput) searchInput.value = '';
+        if (statusSelect) statusSelect.value = 'all';
+        if (posSelect) posSelect.value = 'all';
+        filterMembers();
+    }
+
+    const existingTeamKitNumbers = new Set([@string.Join(",", Model.Where(p => p.IsActive && p.KitNumber.HasValue).Select(p => p.KitNumber!.Value))]);
+
+    function previewBulkRoster() {
+        const textarea = document.getElementById('bulkRosterTextarea');
+        const box = document.getElementById('bulkRosterPreview');
+        const summary = document.getElementById('bulkRosterSummary');
+        const details = document.getElementById('bulkRosterDetails');
+        if (!textarea || !box || !summary || !details) return;
+
+        const lines = textarea.value.split(/\r?\n/).map((t, i) => ({ line: i + 1, raw: t.trim() })).filter(x => x.raw.length > 0).slice(0, 20);
+        if (lines.length === 0) {
+            box.classList.add('d-none');
+            return;
+        }
+
+        const seenKits = new Set(existingTeamKitNumbers);
+        let validCount = 0;
+        let errorCount = 0;
+        const itemsHtml = [];
+
+        lines.forEach(entry => {
+            let work = entry.raw;
+            let kit = null;
+            let extraParts = [];
+            if (work.includes('-')) {
+                const parts = work.split('-').map(p => p.trim()).filter(Boolean);
+                work = parts[0] || '';
+                extraParts = parts.slice(1);
+            } else if (work.includes(':')) {
+                const parts = work.split(':').map(p => p.trim()).filter(Boolean);
+                work = parts[0] || '';
+                extraParts = parts.slice(1);
+            }
+            work = work.replace(/\((gk|df|mf|fw|st|cf|lw|rw|cm|cdm|cam|lm|rm|cb|lb|rb|thủ môn|hậu vệ|tiền vệ|tiền đạo)\)/ig, '').trim();
+
+            for (const part of extraParts) {
+                const m = part.match(/^#?(\d{1,2})$/);
+                if (m) {
+                    const n = parseInt(m[1], 10);
+                    if (n >= 1 && n <= 99) { kit = n; break; }
+                }
+            }
+            if (kit === null) {
+                const m = work.match(/(?:#|\b)(\d{1,2})\b/);
+                if (m) {
+                    const n = parseInt(m[1], 10);
+                    if (n >= 1 && n <= 99) {
+                        kit = n;
+                        work = work.replace(m[0], '').trim();
+                    }
+                }
+            }
+            work = work.replace(/^[-#(),.:\s]+|[-#(),.:\s]+$/g, '');
+            const letterCount = (work.match(/\p{L}/gu) || []).length;
+
+            if (!work || letterCount < 2) {
+                errorCount++;
+                itemsHtml.push(`<li class="text-danger">Dòng ${entry.line}: Sai định dạng ("${entry.raw.replace(/</g, '&lt;')}") — cần tên cầu thủ tối thiểu 2 chữ cái (VD: Nguyễn Văn A - 10 - Tiền đạo).</li>`);
+            } else {
+                validCount++;
+                let dupNote = '';
+                if (kit !== null) {
+                    if (seenKits.has(kit)) {
+                        dupNote = ` <span class="text-warning-emphasis">(trùng số áo #${kit} — sẽ bỏ trống số áo)</span>`;
+                    } else {
+                        seenKits.add(kit);
+                        dupNote = ` <span class="text-muted">(#${kit})</span>`;
+                    }
+                }
+                itemsHtml.push(`<li class="text-success">Dòng ${entry.line}: <strong>${work.replace(/</g, '&lt;')}</strong>${dupNote}</li>`);
+            }
+        });
+
+        summary.innerHTML = `Đã đọc <strong>${lines.length}</strong> dòng: <span class="text-success">${validCount} hợp lệ</span>` + (errorCount > 0 ? `, <span class="text-danger">${errorCount} dòng lỗi</span>` : '');
+        details.innerHTML = itemsHtml.join('');
+        box.classList.remove('d-none');
+    }
+
+    function setRosterViewMode(mode, save = true) {
+        const validModes = ['details', 'content', 'list', 'tiles', 'large-icons', 'medium-icons', 'small-icons'];
+        if (!validModes.includes(mode)) mode = 'details';
+
+        const container = document.getElementById('rosterViewContainer');
+        if (container) {
+            validModes.forEach(m => container.classList.remove('mode-' + m));
+            container.classList.add('mode-' + mode);
+        }
+
+        const labels = {
+            'details': '<i data-lucide="table" class="text-primary me-1" aria-hidden="true"></i> Chi tiết',
+            'content': '<i data-lucide="file-text" class="text-primary me-1" aria-hidden="true"></i> Nội dung',
+            'list': '<i data-lucide="list" class="text-primary me-1" aria-hidden="true"></i> Danh sách',
+            'tiles': '<i data-lucide="layout-grid" class="text-primary me-1" aria-hidden="true"></i> Ô gạch',
+            'large-icons': '<i data-lucide="layout-grid" class="text-primary me-1" aria-hidden="true"></i> Biểu tượng lớn',
+            'medium-icons': '<i data-lucide="grid-3x3" class="text-primary me-1" aria-hidden="true"></i> Biểu tượng vừa',
+            'small-icons': '<i data-lucide="grid-3x3" class="text-primary me-1" aria-hidden="true"></i> Biểu tượng nhỏ'
+        };
+
+        const labelEl = document.getElementById('activeViewModeLabel');
+        if (labelEl && labels[mode]) {
+            labelEl.innerHTML = labels[mode];
+        }
+
+        document.querySelectorAll('.view-mode-item').forEach(btn => {
+            if (btn.getAttribute('data-mode') === mode) {
+                btn.classList.add('active', 'bg-light');
+            } else {
+                btn.classList.remove('active', 'bg-light');
+            }
+        });
+
+        if (save) {
+            try {
+                localStorage.setItem('aloball_roster_view_mode', mode);
+            } catch (e) { }
+        }
+    }
+
+    // === QUẢN LÝ MÃ MỜI CHUNG CỦA ĐỘI ===
+    const teamInviteTeamId = '@team?.Id';
+    function getTeamInviteCsrf() {
+        return document.querySelector('#teamInviteCodeModal input[name="__RequestVerificationToken"]')?.value
+            || document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+    }
+    function copyTeamInviteValue(type) {
+        const el = document.getElementById(type === 'link' ? 'teamInviteLinkInput' : 'teamInviteCodeDisplay');
+        const val = el ? (el.value || el.textContent || '').trim() : '';
+        if (!val) return;
+        const p = typeof window.aloballCopyText === 'function' ? window.aloballCopyText(val) : navigator.clipboard.writeText(val);
+        p.then(() => {
+            const fb = document.getElementById('teamInviteModalFeedback');
+            if (fb) {
+                fb.className = 'alert alert-success py-2 px-3 small mb-0 mt-3';
+                fb.textContent = type === 'link'
+                    ? 'Đã copy link mời! Gửi vào nhóm Zalo để anh em bấm vào gia nhập ngay.'
+                    : 'Đã copy mã mời ' + val + '! Gửi cho cầu thủ dán vào mục "Vào đội bằng mã mời".';
+            }
+        });
+    }
+    async function regenerateTeamInviteCode() {
+        if (!confirm('Tạo mã mời mới? Mã cũ sẽ không còn hiệu lực.')) return;
+        const btn = document.getElementById('btnRegenerateTeamInvite');
+        if (btn) btn.disabled = true;
+        try {
+            const fd = new FormData();
+            fd.append('__RequestVerificationToken', getTeamInviteCsrf());
+            fd.append('teamId', teamInviteTeamId);
+            const resp = await fetch('/Teams/RegenerateTeamInviteCode', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                const codeEl = document.getElementById('teamInviteCodeDisplay');
+                const linkEl = document.getElementById('teamInviteLinkInput');
+                const sw = document.getElementById('teamInviteEnabledSwitch');
+                if (codeEl) codeEl.textContent = json.code;
+                if (linkEl) linkEl.value = json.inviteUrl;
+                if (sw) sw.checked = !!json.enabled;
+                const fb = document.getElementById('teamInviteModalFeedback');
+                if (fb) {
+                    fb.className = 'alert alert-success py-2 px-3 small mb-0 mt-3';
+                    fb.textContent = json.message || 'Đã tạo mã mời mới.';
+                }
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+    async function toggleTeamInviteCode(enabled) {
+        const fd = new FormData();
+        fd.append('__RequestVerificationToken', getTeamInviteCsrf());
+        fd.append('teamId', teamInviteTeamId);
+        fd.append('enabled', enabled ? 'true' : 'false');
+        const resp = await fetch('/Teams/ToggleTeamInviteCode', {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: fd
+        });
+        const json = await resp.json().catch(() => ({}));
+        const fb = document.getElementById('teamInviteModalFeedback');
+        if (fb && json.message) {
+            fb.className = `alert alert-${enabled ? 'success' : 'warning'} py-2 px-3 small mb-0 mt-3`;
+            fb.textContent = json.message;
+        }
+    }
+
+    async function updatePlayerAvailability(teamId, playerId, statusVal, selectEl) {
+        const fd = new FormData();
+        fd.append('__RequestVerificationToken', getTeamInviteCsrf());
+        fd.append('teamId', teamId);
+        fd.append('playerId', playerId);
+        fd.append('status', statusVal);
+        try {
+            const resp = await fetch('/Teams/UpdatePlayerAvailability', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                if (selectEl) {
+                    selectEl.classList.remove('bg-success-subtle', 'text-success', 'border-success-subtle', 'bg-danger-subtle', 'text-danger', 'border-danger-subtle', 'bg-warning-subtle', 'text-warning-emphasis', 'border-warning-subtle');
+                    if (statusVal === '1') selectEl.classList.add('bg-danger-subtle', 'text-danger', 'border-danger-subtle');
+                    else if (statusVal === '2') selectEl.classList.add('bg-warning-subtle', 'text-warning-emphasis', 'border-warning-subtle');
+                    else selectEl.classList.add('bg-success-subtle', 'text-success', 'border-success-subtle');
+                }
+                if (window.XballRealtime) window.XballRealtime.showToast('Trạng thái cầu thủ', json.message || 'Đã cập nhật!', { variant: 'success', delay: 3000 });
+            }
+        } catch (_) { }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        let saved = 'details';
+        try {
+            saved = localStorage.getItem('aloball_roster_view_mode') || 'details';
+        } catch (e) { }
+        setRosterViewMode(saved, false);
+        filterMembers();
+    });
+</script>
+}

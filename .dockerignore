@@ -1,0 +1,14 @@
+**/.git
+**/.vs
+**/bin
+**/obj
+**/Backup
+**/bao-gia
+**/audit
+**/docs
+*.pdf
+implementation_plan.md
+AloBall.Web/App_Data/DataProtection-Keys/
+AloBall.Web/wwwroot/uploads/
+UpgradeLog.htm
+publish-test/

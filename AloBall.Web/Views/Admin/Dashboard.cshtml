@@ -1,0 +1,187 @@
+@using AloBall.Web.Security
+@model AloBall.Web.Models.AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Command Center";
+    bool canEditSettings = AdminRoles.CanEditSettings(Model.HighestRole);
+    bool canAudit = AdminRoles.CanViewAuditLogs(Model.HighestRole);
+}
+
+<div class="adm-page-head">
+    <div>
+        <div class="adm-eyebrow">XBALL OPERATIONS OVERVIEW</div>
+        <h1>Trung tâm Điều hành</h1>
+        <p class="text-muted small mb-0">Theo dõi sức khỏe nền tảng, xử lý đầu việc ưu tiên và điều chỉnh công tắc vận hành trực tiếp.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-open-cmd>
+            <i data-lucide="search" class="me-1" aria-hidden="true"></i>Tìm nhanh (Ctrl K)
+        </button>
+        @if (AdminRoles.CanManageUsers(Model.HighestRole))
+        {
+            <a asp-action="Users" class="btn btn-sm btn-arena-primary">
+                <i data-lucide="users" class="me-1" aria-hidden="true"></i>Phân quyền User
+            </a>
+        }
+    </div>
+</div>
+
+<!-- 4 COMPACT KPI CARDS -->
+<div class="adm-kpi-grid">
+    <div class="adm-kpi">
+        <div class="d-flex justify-content-between align-items-center small text-muted">
+            <span>Tổng tài khoản</span>
+            <span class="text-success fw-bold">+@Model.NewUsersLast7Days / 7 ngày</span>
+        </div>
+        <div class="adm-kpi-val">@Model.TotalUsers.ToString("N0")</div>
+        <div class="small text-muted">@Model.VerifiedPhoneUsers đã xác thực SĐT · @Model.LockedUsers bị khóa</div>
+    </div>
+
+    <div class="adm-kpi">
+        <div class="d-flex justify-content-between align-items-center small text-muted">
+            <span>CLB &amp; Gói Plus/Pro</span>
+            <span class="text-success fw-bold">@Model.PaidPlanTeams trả phí</span>
+        </div>
+        <div class="adm-kpi-val">@Model.TotalTeams.ToString("N0")</div>
+        <div class="small text-muted">@Model.BlacklistedTeams CLB đang trong Blacklist</div>
+    </div>
+
+    <div class="adm-kpi">
+        <div class="d-flex justify-content-between align-items-center small text-muted">
+            <span>Kiểm duyệt 24h &amp; Khiếu nại</span>
+            <span class="@(Model.PendingViolationReports > 0 ? "text-danger" : "text-success") fw-bold">
+                @(Model.PendingViolationReports > 0 ? "Cần xử lý" : "Sạch hàng đợi")
+            </span>
+        </div>
+        <div class="adm-kpi-val">@(Model.PendingViolationReports + Model.PendingAppeals)</div>
+        <div class="small text-muted">@Model.PendingViolationReports báo cáo 24h · @Model.PendingAppeals khiếu nại 1 sao</div>
+    </div>
+
+    <div class="adm-kpi">
+        <div class="d-flex justify-content-between align-items-center small text-muted">
+            <span>Đơn Sân / Trọng tài &amp; Coin</span>
+            <span class="text-warning fw-bold">@(Model.PendingPitchRequests + Model.PendingRefereeRequests) đơn mở</span>
+        </div>
+        <div class="adm-kpi-val text-warning">@Model.TotalAbCoinCirculation.ToString("N0") <span class="fs-6 text-muted">AB</span></div>
+        <div class="small text-muted">@Model.PendingPitchRequests đơn sân · @Model.PendingRefereeRequests đơn trọng tài</div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- URGENT ACTION INBOX -->
+    <div class="col-12 col-lg-7">
+        <div class="adm-card h-100">
+            <div class="adm-card-head">
+                <div>
+                    <h2>Hộp việc cần xử lý ngay (Action Inbox)</h2>
+                    <div class="small text-muted">Tự động lọc theo thẩm quyền vai trò <strong>@Model.HighestRole</strong></div>
+                </div>
+                <span class="adm-badge @(Model.UrgentInbox.Count > 0 ? "adm-badge-danger" : "adm-badge-warning")">@Model.UrgentInbox.Count việc</span>
+            </div>
+
+            @if (Model.UrgentInbox.Count == 0)
+            {
+                <div class="p-5 text-center text-muted small">
+                    Tuyệt vời! Không có đầu việc khẩn cấp nào tồn đọng.
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var item in Model.UrgentInbox)
+                    {
+                        var badgeCls = item.BadgeTone == "danger" ? "bg-danger" : (item.BadgeTone == "info" ? "bg-info text-dark" : "bg-warning text-dark");
+                        <div class="list-group-item bg-transparent d-flex justify-content-between align-items-center gap-3 py-3 px-4">
+                            <div class="min-w-0">
+                                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                    <span class="badge @badgeCls">@item.BadgeText</span>
+                                    <strong class="text-truncate">@item.Title</strong>
+                                </div>
+                                <div class="small text-muted text-truncate">@item.Subtitle</div>
+                            </div>
+                            <a href="@item.TargetUrl" class="btn btn-sm btn-outline-secondary flex-shrink-0 fw-semibold">Xử lý →</a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- QUICK NO-CODE SWITCHES + RECENT AUDIT -->
+    <div class="col-12 col-lg-5 d-flex flex-column gap-4">
+        <div class="adm-card">
+            <div class="adm-card-head">
+                <h2>Công tắc nhanh (No-Code)</h2>
+                @if (AdminRoles.CanViewSettings(Model.HighestRole))
+                {
+                    <a asp-action="Settings" class="small text-decoration-none fw-semibold">Tất cả cài đặt →</a>
+                }
+            </div>
+            <div class="adm-card-pad d-flex flex-column gap-3 small">
+                @{
+                    var quickToggles = new[]
+                    {
+                        (Key: SystemSettingKeys.RequireVerifiedPhoneForPublicPosts, Title: "Bắt buộc SĐT VN khi đăng bài", Desc: "Nghị định 147/2024/NĐ-CP", Active: Model.EffectiveSettings.RequireVerifiedPhoneForPublicPosts, Danger: false),
+                        (Key: SystemSettingKeys.RequireConfirmedEmailOnLogin, Title: "Bắt buộc xác thực Email", Desc: "Chặn đăng nhập khi chưa bấm link Email", Active: Model.EffectiveSettings.RequireConfirmedEmailOnLogin, Danger: false),
+                        (Key: SystemSettingKeys.BannerEnabled, Title: "Banner thông báo toàn web", Desc: string.IsNullOrWhiteSpace(Model.EffectiveSettings.BannerText) ? "Chưa nhập nội dung banner" : Model.EffectiveSettings.BannerText, Active: Model.EffectiveSettings.BannerEnabled, Danger: false),
+                        (Key: SystemSettingKeys.MaintenanceMode, Title: "Chế độ Bảo trì (HTTP 503)", Desc: "Chặn khách thường, giữ quyền Admin", Active: Model.EffectiveSettings.MaintenanceMode, Danger: true)
+                    };
+                }
+                @foreach (var t in quickToggles)
+                {
+                    <div class="d-flex justify-content-between align-items-center gap-3 pb-2 border-bottom">
+                        <div class="min-w-0">
+                            <div class="fw-semibold @(t.Danger && t.Active ? "text-danger" : "")">@t.Title</div>
+                            <div class="text-muted text-truncate" style="max-width:260px;">@t.Desc</div>
+                        </div>
+                        @if (canEditSettings)
+                        {
+                            <form asp-action="QuickToggleSetting" method="post" class="flex-shrink-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="key" value="@t.Key" />
+                                <input type="hidden" name="value" value="@((!t.Active).ToString().ToLowerInvariant())" />
+                                <button type="submit" class="btn btn-sm @(t.Active ? (t.Danger ? "btn-danger" : "btn-success") : "btn-outline-secondary") fw-bold" style="min-width:66px;">
+                                    @(t.Active ? "ĐANG BẬT" : "ĐANG TẮT")
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="badge @(t.Active ? "bg-success" : "bg-secondary")" title="Chỉ SuperAdmin được bật/tắt">
+                                @(t.Active ? "BẬT" : "TẮT") <i data-lucide="lock" class="ms-1" aria-hidden="true"></i>
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (canAudit)
+        {
+            <div class="adm-card">
+                <div class="adm-card-head">
+                    <h2>Nhật ký Kiểm toán gần đây</h2>
+                    <a asp-action="AuditLogs" class="small text-decoration-none fw-semibold">Xem tất cả →</a>
+                </div>
+                @if (Model.RecentAudits.Count == 0)
+                {
+                    <div class="p-4 text-center text-muted small">Chưa có thao tác quản trị nào được ghi nhận.</div>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush small">
+                        @foreach (var log in Model.RecentAudits)
+                        {
+                            <div class="list-group-item bg-transparent px-4 py-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="font-monospace fw-bold text-info">@log.Action</span>
+                                    <span class="font-monospace text-muted adm-tabular">@log.CreatedAtUtc.ToLocalTime().ToString("dd/MM HH:mm")</span>
+                                </div>
+                                <div class="text-muted text-truncate">@log.ActorEmail → <strong>@(log.TargetDisplay ?? log.TargetId)</strong></div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

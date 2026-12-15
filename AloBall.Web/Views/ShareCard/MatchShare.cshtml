@@ -1,0 +1,168 @@
+@model AloBall.Web.Models.MatchShareViewModel
+@using System.Globalization
+@using AloBall.Web.Controllers
+@{
+    Layout = null;
+    var poster = Model.Poster;
+    var coverSrc = ShareCardController.ToProxyAwareImageUrl(poster.TeamA.CoverUrl ?? poster.TeamB.CoverUrl);
+    var logoASrc = ShareCardController.ToProxyAwareImageUrl(poster.TeamA.LogoUrl);
+    var logoBSrc = ShareCardController.ToProxyAwareImageUrl(poster.TeamB.LogoUrl);
+    var motmPhotoSrc = ShareCardController.ToProxyAwareImageUrl(poster.Motm?.PhotoUrl);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@Model.OgTitle</title>
+
+    <!-- Open Graph / Facebook / Zalo -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="@Model.OgUrl" />
+    <meta property="og:title" content="@Model.OgTitle" />
+    <meta property="og:description" content="@Model.OgDescription" />
+    <meta property="og:image" content="@Model.OgImage" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@Model.OgTitle" />
+    <meta name="twitter:description" content="@Model.OgDescription" />
+    <meta name="twitter:image" content="@Model.OgImage" />
+
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="alternate icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/fc27-cards.css" asp-append-version="true" />
+    <style>
+        body { background: #080c14; color: #f8fafc; font-family: "Be Vietnam Pro", system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 10px; }
+        .lucide { width: 1em; height: 1em; stroke-width: 1.65; vertical-align: -0.14em; display: inline-block; }
+    </style>
+</head>
+<body>
+    <div class="text-center mb-3">
+        <a href="/" class="text-decoration-none text-info fw-bold"><i data-lucide="shield-check" class="me-1" aria-hidden="true"></i> Xball Matchday</a>
+        <h1 class="h4 fw-bold mt-1 text-white">Poster Kết Quả Trận Đấu Chính Thức</h1>
+    </div>
+
+    <div class="aloball-aspect-toggle mb-3" style="max-width: 340px;">
+        <button type="button" class="active" id="btnAspectFeed" onclick="togglePosterAspect('feed')">
+            <i data-lucide="layout-grid" class="me-1" aria-hidden="true"></i> Bảng Tin (4:5)
+        </button>
+        <button type="button" id="btnAspectStory" onclick="togglePosterAspect('story')">
+            <i data-lucide="smartphone" class="me-1" aria-hidden="true"></i> Story (9:16)
+        </button>
+    </div>
+
+    <div class="aloball-match-poster-wrapper mb-4">
+        <div class="aloball-match-poster ratio-feed" id="socialMatchPoster">
+            @if (!string.IsNullOrEmpty(coverSrc))
+            {
+                <div class="aloball-poster-backdrop" style="background-image: url('@coverSrc'); opacity: @poster.TeamA.CoverOpacity.ToString(CultureInfo.InvariantCulture);"></div>
+            }
+            <div class="aloball-poster-gradient"></div>
+            <div class="aloball-poster-content">
+                <div class="poster-header">
+                    <span class="poster-category-tag">@poster.Category</span>
+                    <div class="poster-venue-time">
+                        @poster.Venue · @poster.PitchType · @poster.MatchDate
+                    </div>
+                </div>
+                <div class="poster-scoreboard">
+                    <div class="poster-team">
+                        @if (!string.IsNullOrEmpty(logoASrc))
+                        {
+                            <img src="@logoASrc" class="poster-crest" alt="@poster.TeamA.Name" crossorigin="anonymous" />
+                        }
+                        else
+                        {
+                            <div class="poster-crest-fallback"><i data-lucide="trophy" aria-hidden="true"></i></div>
+                        }
+                        <div class="poster-team-name">@poster.TeamA.Name</div>
+                    </div>
+                    <div class="poster-scoreline">
+                        <span class="poster-score-digit">@poster.ScoreA</span>
+                        <span class="poster-score-sep">:</span>
+                        <span class="poster-score-digit">@poster.ScoreB</span>
+                    </div>
+                    <div class="poster-team">
+                        @if (!string.IsNullOrEmpty(logoBSrc))
+                        {
+                            <img src="@logoBSrc" class="poster-crest" alt="@poster.TeamB.Name" crossorigin="anonymous" />
+                        }
+                        else
+                        {
+                            <div class="poster-crest-fallback"><i data-lucide="shield" aria-hidden="true"></i></div>
+                        }
+                        <div class="poster-team-name">@poster.TeamB.Name</div>
+                    </div>
+                </div>
+                <div class="poster-scorers-box">
+                    <div class="poster-scorers-col">
+                        @if (!poster.ScorersA.Any())
+                        {
+                            <div class="text-muted small fst-italic">Chưa có bàn thắng</div>
+                        }
+                        @foreach (var s in poster.ScorersA)
+                        {
+                            <div class="poster-scorer-row">
+                                <span class="poster-scorer-name">@(string.IsNullOrEmpty(s.SummaryText) ? $"{s.PlayerName} ({s.Goals} bàn)" : s.SummaryText)</span>
+                                @if (!string.IsNullOrEmpty(s.Minutes)) { <span class="poster-scorer-minute">@s.Minutes</span> }
+                            </div>
+                        }
+                    </div>
+                    <div class="poster-scorers-col">
+                        @if (!poster.ScorersB.Any())
+                        {
+                            <div class="text-muted small fst-italic">Chưa có bàn thắng</div>
+                        }
+                        @foreach (var s in poster.ScorersB)
+                        {
+                            <div class="poster-scorer-row">
+                                <span class="poster-scorer-name">@(string.IsNullOrEmpty(s.SummaryText) ? $"{s.PlayerName} ({s.Goals} bàn)" : s.SummaryText)</span>
+                                @if (!string.IsNullOrEmpty(s.Minutes)) { <span class="poster-scorer-minute">@s.Minutes</span> }
+                            </div>
+                        }
+                    </div>
+                </div>
+                @if (poster.Motm != null)
+                {
+                    <div class="poster-motm-banner">
+                        <div class="poster-motm-badge">
+                            @if (!string.IsNullOrEmpty(motmPhotoSrc))
+                            {
+                                <img src="@motmPhotoSrc" class="poster-motm-avatar" alt="@poster.Motm.PlayerName" crossorigin="anonymous" />
+                            }
+                            else
+                            {
+                                <i data-lucide="star" aria-hidden="true"></i>
+                            }
+                        </div>
+                        <div class="poster-motm-info text-start">
+                            <h4>MOTM: @poster.Motm.PlayerName</h4>
+                            <p>@poster.Motm.TeamName@(string.IsNullOrEmpty(poster.Motm.Highlight) ? "" : $" · {poster.Motm.Highlight}")</p>
+                        </div>
+                    </div>
+                }
+                <div class="poster-footer">
+                    Kết quả chính thức xác nhận tại <strong>@poster.BrandTag</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 justify-content-center">
+        <button type="button" class="btn btn-success fw-bold px-4 py-2 shadow" style="min-height: 44px;" onclick="shareOrDownloadCard('socialMatchPoster', 'Match-Poster-@(poster.ScoreA)-@(poster.ScoreB).png', 'Poster Trận Đấu @poster.TeamA.Name @poster.ScoreA - @poster.ScoreB @poster.TeamB.Name | Xball')">
+            <i data-lucide="share-2" class="me-1" aria-hidden="true"></i> Chia sẻ 1-Chạm (Zalo / FB)
+        </button>
+        <a href="/Matches/Detail/@poster.Id" class="btn btn-outline-light fw-bold px-4 py-2 d-inline-flex align-items-center" style="min-height: 44px;">
+            <i data-lucide="trophy" class="me-1" aria-hidden="true"></i> Xem chi tiết trận đấu
+        </a>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="~/js/ab-icons.js" asp-append-version="true"></script>
+    <script src="~/js/share-card.js" asp-append-version="true"></script>
+</body>
+</html>

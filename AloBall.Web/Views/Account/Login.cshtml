@@ -1,0 +1,93 @@
+@model AloBall.Web.Controllers.LoginViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+@{
+    ViewData["Title"] = "Đăng nhập";
+    bool googleAuthEnabled = ViewBag.GoogleAuthEnabled as bool? ?? false;
+}
+<div class="auth-layout">
+    <section class="auth-story">
+        <div>
+            <a href="/" class="auth-back-link"><i data-lucide="arrow-left" aria-hidden="true"></i> Về trang giới thiệu Xball</a>
+            <div class="mt-2"><span class="eyebrow">WELCOME TO THE CLUB</span></div>
+            <h1>Đồng đội<br />đang <em>chờ bạn.</em></h1>
+            <p>Một tài khoản duy nhất cho đội lớp THPT, sinh viên, CLB văn phòng, phủi &amp; bóng đá nữ — nhận kèo đá ké quanh khu vực và chia tiền sân VietQR.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3 small text-light opacity-75">
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Miễn phí cho CLB &amp; cầu thủ lẻ</span>
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>1 chạm điểm danh Zalo</span>
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Tân binh có kèo 0 cọc XB Coin</span>
+        </div>
+        <span class="auth-mark" aria-hidden="true">AB.</span>
+    </section>
+    <section class="auth-form">
+        <span class="eyebrow text-success">KHÔNG GIAN SÂN CỎ</span>
+        <h2>Đăng nhập tài khoản</h2>
+        <p>Vào quản lý nhiều đội bóng hoặc ứng tuyển kèo đá ké ngay tối nay.</p>
+
+        <!-- 10-second Passwordless Email OTP Quick Bar (works live with zero password friction) -->
+        <div class="ab-otp-quickbox mb-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <span class="small fw-bold text-success">Vào sân 10 giây bằng mã OTP Email</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">Không mật khẩu</span>
+            </div>
+            <form asp-action="RequestEmailOtp" method="post" class="d-flex gap-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+                <input name="email" type="email" class="form-control form-control-sm" placeholder="Nhập Gmail trên điện thoại để nhận mã 6 số..." autocomplete="email" required />
+                <button type="submit" class="btn btn-success btn-sm fw-bold text-nowrap px-3">Gửi mã OTP</button>
+            </form>
+            <div class="small text-muted mt-2" style="font-size:0.74rem;">
+                <i data-lucide="smartphone" class="me-1 text-success" aria-hidden="true"></i>Dùng Gmail sẵn trên máy (hoặc email trường) · Tự tạo nick nếu bạn là người mới, không cần nhớ mật khẩu.
+            </div>
+        </div>
+
+        @if (googleAuthEnabled)
+        {
+            <form asp-action="ExternalLogin" method="post" class="mb-3">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="provider" value="Google" />
+                <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+                <button type="submit" class="btn btn-arena-outline w-100 d-flex align-items-center justify-content-center gap-2 py-2">
+                    <i data-lucide="chrome" class="text-danger" aria-hidden="true"></i>
+                    <span>Tiếp tục nhanh bằng Google</span>
+                </button>
+            </form>
+        }
+        <div class="text-center small text-muted my-2">hoặc đăng nhập bằng Email &amp; Mật khẩu</div>
+        <form asp-action="Login" method="post">
+            <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label">Địa chỉ Email</label>
+                <input asp-for="Email" type="email" class="form-control" placeholder="ban@gmail.com" autocomplete="username" required />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label">Mật khẩu</label>
+                <div class="pw-field">
+                    <input asp-for="Password" type="password" class="form-control" placeholder="Nhập mật khẩu" autocomplete="current-password" required />
+                    <button type="button" class="pw-toggle" aria-label="Hiện hoặc ẩn mật khẩu" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';window.abSetIcon?.(this.firstElementChild,i.type==='password'?'eye':'eye-off')"><i data-lucide="eye" aria-hidden="true"></i></button>
+                </div>
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                <div class="form-check mb-0">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label small fw-semibold text-nowrap">Duy trì đăng nhập</label>
+                </div>
+                <a asp-action="ForgotPassword" class="small text-decoration-none fw-semibold text-nowrap">Quên mật khẩu?</a>
+            </div>
+            <button type="submit" class="btn btn-arena-primary">Vào sân cùng Xball <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+        </form>
+        <div class="auth-switch">Mới đến với Xball? <a asp-action="Register" asp-route-returnUrl="@ViewData["ReturnUrl"]">Tạo tài khoản miễn phí</a></div>
+        <div class="text-center mt-2 d-flex flex-wrap justify-content-center gap-3">
+            <a asp-controller="LoanMarket" asp-action="Index" class="small text-muted text-decoration-none">Xem kèo đá ké →</a>
+            <button type="button" class="btn btn-link btn-sm p-0 small text-success fw-semibold text-decoration-none" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal">Dùng thử Chia tiền VietQR →</button>
+            <a asp-controller="Contact" asp-action="Index" class="small text-muted text-decoration-none">Bản đồ 63 tỉnh →</a>
+        </div>
+        @if(HostEnvironment.EnvironmentName == "Development") {
+        <details class="demo-accounts"><summary>Tài khoản dùng thử trong môi trường phát triển</summary><p>Lãnh đội: <code>owner@klbfc.vn</code> · Mật khẩu: <code>Owner@123456</code></p><p>Thành viên: <code>member@klbfc.vn</code> · Mật khẩu: <code>Member@123456</code></p></details>
+        }
+    </section>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

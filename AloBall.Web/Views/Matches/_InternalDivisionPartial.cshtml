@@ -1,0 +1,2870 @@
+@model AloBall.Web.Data.Entities.MatchGame
+@{
+    bool isInternal = Model.Category == AloBall.Web.Data.Entities.MatchCategory.Internal;
+    bool isManagerA = ViewBag.IsManagerA ?? false;
+    bool isManagerB = ViewBag.IsManagerB ?? false;
+    bool memberA = ViewBag.MemberA ?? false;
+    bool memberB = ViewBag.MemberB ?? false;
+
+    // Xác định góc nhìn của người dùng hiện tại
+    bool viewerIsSideB = !isInternal && (isManagerB || memberB);
+    string myTeamSide = isInternal ? "A" : (viewerIsSideB ? "B" : "A");
+    var myTeam = viewerIsSideB ? Model.TeamB : Model.TeamA;
+    string myTeamName = myTeam?.Name ?? (viewerIsSideB ? (Model.TeamBExternalName ?? "Đội Khách") : "Đội Nhà");
+    bool canEdit = isInternal ? isManagerA : (viewerIsSideB ? isManagerB : isManagerA);
+
+    var teamAPlayers = Model.TeamA.Players.Where(p => p.IsActive).OrderBy(p => p.KitNumber ?? 999).ToList();
+    var teamBPlayers = Model.TeamB?.Players.Where(p => p.IsActive).OrderBy(p => p.KitNumber ?? 999).ToList() ?? new List<AloBall.Web.Data.Entities.Player>();
+    var myTeamPlayers = viewerIsSideB ? teamBPlayers : teamAPlayers;
+
+    string teamAName = Model.TeamA?.Name ?? "Bên A";
+    string teamBName = Model.TeamB?.Name ?? Model.TeamBExternalName ?? "Bên B";
+
+    var allFormations = AloBall.Web.Services.TeamDivision.FormationRegistry.AllFormations;
+    var currentFormation = AloBall.Web.Services.TeamDivision.FormationRegistry.GetByCode(Model.FormationCode, Model.PitchType);
+    string activePitchFormat = currentFormation.PitchType; // "5 người", "7 người", "11 người"
+}
+
+<style>
+    /* ==========================================================================
+       XBALL SMART TACTICAL BOARD (SA BÀN CHIẾN THUẬT ĐẤU NỘI BỘ & GIAO HỮU)
+       ========================================================================== */
+    .tactical-board-wrapper {
+        background: linear-gradient(180deg, #071912 0%, #0a261c 100%);
+        border: 1px solid rgba(212, 175, 55, 0.3);
+        border-radius: 18px;
+        padding: 20px;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+        margin-bottom: 24px;
+        color: #f8fafc;
+        user-select: none;
+    }
+
+    /* Format & Formation Bar */
+    .tactical-format-btn {
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.06);
+        color: #e2e8f0;
+        font-weight: 600;
+        font-size: 0.85rem;
+        padding: 6px 14px;
+        border-radius: 8px;
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+    .tactical-format-btn:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+    }
+    .tactical-format-btn.active {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+        color: #fff !important;
+        border-color: #34d399 !important;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+    }
+    @@keyframes warningPulse {
+        0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.75); }
+        70% { box-shadow: 0 0 0 10px rgba(255, 193, 7, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+    }
+    .btn-warning-pulse {
+        animation: warningPulse 1.8s infinite !important;
+        border-color: #ffd700 !important;
+    }
+
+    /* Pitch container — Spacious & Commanding Xball Pro Tactical Stadium */
+    .smart-pitch-container {
+        position: relative;
+        width: 100%;
+        max-width: 820px;
+        aspect-ratio: 3 / 3.85;
+        min-height: 700px;
+        margin: 0 auto;
+        background: radial-gradient(circle at 50% 50%, #15803d 0%, #166534 65%, #0f3d20 100%),
+                    repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0, rgba(255,255,255,0.035) 54px, transparent 54px, transparent 108px);
+        border: 4px solid #0f3d20;
+        border-radius: 20px;
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58), inset 0 0 70px rgba(0, 0, 0, 0.45);
+        overflow: hidden;
+    }
+    .smart-pitch-container.pitch-format-11 {
+        min-height: 820px;
+        aspect-ratio: 3 / 4.2;
+    }
+    #dualPitchesWrapper.expanded-pitches > .tactical-pitch-col {
+        flex: 0 0 100% !important;
+        max-width: 100% !important;
+    }
+    #dualPitchesWrapper.expanded-pitches .smart-pitch-container {
+        max-width: 860px;
+        min-height: 780px;
+    }
+
+    /* Pitch line markings */
+    .smart-pitch-markings {
+        position: absolute;
+        inset: 18px;
+        border: 2px solid rgba(255, 255, 255, 0.72);
+        border-radius: 6px;
+        pointer-events: none;
+    }
+    .smart-center-line {
+        position: absolute;
+        top: 50%;
+        left: 18px;
+        right: 18px;
+        height: 2px;
+        background: rgba(255, 255, 255, 0.72);
+        pointer-events: none;
+    }
+    .smart-center-circle {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 132px;
+        height: 132px;
+        border: 2px solid rgba(255, 255, 255, 0.72);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+    }
+    .smart-center-spot {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 9px;
+        height: 9px;
+        background: rgba(255, 255, 255, 0.95);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+    }
+    .smart-penalty-top {
+        position: absolute;
+        top: 18px;
+        left: 50%;
+        width: 210px;
+        height: 82px;
+        border: 2px solid rgba(255, 255, 255, 0.72);
+        border-top: none;
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
+    .smart-penalty-bottom {
+        position: absolute;
+        bottom: 18px;
+        left: 50%;
+        width: 210px;
+        height: 82px;
+        border: 2px solid rgba(255, 255, 255, 0.72);
+        border-bottom: none;
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
+    .smart-goal-bottom {
+        position: absolute;
+        bottom: 18px;
+        left: 50%;
+        width: 104px;
+        height: 32px;
+        border: 2px solid rgba(255, 255, 255, 0.72);
+        border-bottom: none;
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
+
+    /* Tactical Slot & Card Token */
+    .tactical-slot-anchor {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        z-index: 5;
+        transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .tactical-slot-anchor:hover {
+        z-index: 25;
+    }
+    .tactical-slot-anchor.drag-hover {
+        transform: translate(-50%, -50%) scale(1.14);
+        filter: drop-shadow(0 0 14px #38bdf8);
+        z-index: 30;
+    }
+
+    .ab-slot-empty {
+        width: 96px;
+        height: 108px;
+        border: 2px dashed rgba(255, 255, 255, 0.42);
+        border-radius: 14px 14px 24px 24px;
+        background: rgba(0, 0, 0, 0.36);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        color: rgba(255, 255, 255, 0.8);
+        cursor: pointer;
+        backdrop-filter: blur(2px);
+        transition: all 0.2s ease;
+    }
+    .ab-slot-empty:hover {
+        border-color: #c6ff3d;
+        background: rgba(198, 255, 61, 0.14);
+        color: #fff;
+    }
+
+    /* Premium Football Player Card wrapper (visuals controlled cleanly by .fc27-shield-card) */
+    .ab-card-premium {
+        position: relative;
+        width: 108px;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 0;
+        box-shadow: none;
+        cursor: grab;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        transition: transform 0.18s ease;
+    }
+    .ab-card-premium.readonly-card {
+        cursor: default;
+    }
+
+    /* Card Top Bar (Pos Badge + Kit No) */
+    .ab-card-topbar {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 2px 2px 2px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        margin-bottom: 2px;
+    }
+    .ab-pos-badge {
+        font-size: 0.62rem;
+        font-weight: 800;
+        padding: 1px 4px;
+        border-radius: 4px;
+        color: #fff;
+        line-height: 1.1;
+    }
+    .ab-pos-GK { background: #eab308; color: #000; }
+    .ab-pos-DF { background: #2563eb; }
+    .ab-pos-MF { background: #16a34a; }
+    .ab-pos-FW { background: #dc2626; }
+
+    .ab-kit-num {
+        color: #facc15;
+        font-weight: 900;
+        font-size: 0.72rem;
+    }
+
+    /* Card Avatar */
+    .ab-card-avatar {
+        position: relative;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 255, 255, 0.7);
+        overflow: hidden;
+        margin: 2px 0 3px 0;
+        background: #0f172a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .ab-card-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .ab-card-avatar .ab-avatar-fallback {
+        color: #e2e8f0;
+        font-weight: 800;
+        font-size: 0.85rem;
+    }
+
+    /* Card Player Name */
+    .ab-card-name {
+        width: 100%;
+        font-size: 0.66rem;
+        font-weight: 800;
+        color: #ffffff;
+        text-transform: uppercase;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 0 2px;
+        margin-bottom: 2px;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+
+    /* Card Meta details (Foot & Experience) */
+    .ab-card-meta {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        gap: 3px;
+        font-size: 0.56rem;
+        color: #cbd5e1;
+        font-weight: 600;
+        background: rgba(0, 0, 0, 0.45);
+        border-radius: 4px;
+        padding: 1px 3px;
+    }
+
+    /* Card Reason Pill */
+    .ab-card-reason-pill {
+        margin-top: 2px;
+        font-size: 0.53rem;
+        padding: 1px 4px;
+        border-radius: 4px;
+        background: rgba(16, 185, 129, 0.2);
+        color: #6ee7b7;
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        white-space: nowrap;
+        max-width: 72px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Tap-to-Swap Selected State */
+    .ab-card-premium.selected-for-swap {
+        border-color: #38bdf8 !important;
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.95), inset 0 0 8px rgba(56, 189, 248, 0.5) !important;
+        animation: pulseSwapCard 1.1s infinite;
+    }
+    @@keyframes pulseSwapCard {
+        0%, 100% { transform: scale(1.05); }
+        50% { transform: scale(1.14); }
+    }
+
+    /* Pitch Box for Dual Pitch view */
+    .tactical-pitch-box {
+        transition: border-color 0.2s ease;
+    }
+    .tactical-pitch-box:hover {
+        border-color: rgba(255, 255, 255, 0.3) !important;
+    }
+
+    /* Substitutes Bench */
+    .smart-bench-wrapper {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 14px;
+        padding: 14px;
+        margin-top: 20px;
+    }
+    .smart-bench-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        min-height: 85px;
+        align-items: center;
+    }
+    .smart-bench-item {
+        transition: transform 0.15s ease;
+    }
+    .smart-bench-item:hover {
+        transform: translateY(-3px);
+    }
+
+    /* Free-drag Tactical Zones & Live Drop Indicator */
+    .tactical-zone-guides {
+        position: absolute;
+        inset: 14px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.18s ease;
+        z-index: 2;
+    }
+    .smart-pitch-container.is-dragging-pitch .tactical-zone-guides {
+        opacity: 1;
+    }
+    .tactical-zone-band {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-bottom: 1px dashed rgba(198, 255, 61, 0.35);
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-end;
+        padding: 3px 8px;
+        font-size: 0.6rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        color: rgba(255, 255, 255, 0.55);
+        text-transform: uppercase;
+    }
+    .tactical-zone-band:last-child { border-bottom: none; }
+    .tactical-zone-band.zone-fw { top: 0; height: 31%; background: rgba(239, 68, 68, 0.06); }
+    .tactical-zone-band.zone-mf { top: 31%; height: 27%; background: rgba(16, 185, 129, 0.06); }
+    .tactical-zone-band.zone-df { top: 58%; height: 21%; background: rgba(59, 130, 246, 0.06); }
+    .tactical-zone-band.zone-gk { top: 79%; height: 21%; background: rgba(234, 179, 8, 0.07); }
+
+    .tactical-drop-cursor {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        z-index: 25;
+        width: 68px;
+        height: 68px;
+        border-radius: 14px;
+        border: 2px dashed #c6ff3d;
+        background: rgba(198, 255, 61, 0.14);
+        box-shadow: 0 0 18px rgba(198, 255, 61, 0.45);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        color: #f8fafc;
+        font-weight: 800;
+        font-size: 0.65rem;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+    .tactical-drop-cursor.active {
+        display: flex;
+    }
+    .tactical-formation-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        background: rgba(0, 0, 0, 0.45);
+        border: 1px solid rgba(198, 255, 61, 0.45);
+        color: #c6ff3d;
+        transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .tactical-formation-pill.updated-pop {
+        transform: scale(1.16);
+        background: rgba(198, 255, 61, 0.22);
+    }
+    .tactical-touch-ghost {
+        position: fixed;
+        pointer-events: none;
+        z-index: 9999;
+        transform: translate(-50%, -50%) scale(1.06);
+        opacity: 0.92;
+        filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.7));
+    }
+
+    /* Mobile adjustments */
+    @@media (max-width: 768px) {
+        .smart-pitch-container {
+            max-width: 100%;
+            min-height: 540px;
+            aspect-ratio: 3 / 4.2;
+        }
+        .smart-pitch-container.pitch-format-11 {
+            min-height: 640px;
+        }
+        .ab-card-premium {
+            width: 82px;
+            padding: 0;
+        }
+        .ab-slot-empty {
+            width: 74px;
+            height: 84px;
+        }
+        .smart-center-circle {
+            width: 96px;
+            height: 96px;
+        }
+        .smart-penalty-top,
+        .smart-penalty-bottom {
+            width: 150px;
+            height: 62px;
+        }
+        .ab-card-reason-pill {
+            display: none;
+        }
+    }
+</style>
+
+<div class="tactical-board-wrapper" id="smartTacticalBoard">
+    <!-- TOP CONTROL PANEL: Pitch Format, Quick Division Options & Actions -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 pb-3 border-bottom border-secondary border-opacity-25">
+        <div>
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-2 py-1">
+                    XÂY DỰNG ĐỘI HÌNH
+                </span>
+                <span class="badge @(canEdit ? "bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50" : "bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-50")" id="badgeRoleIndicator">
+                    <i data-lucide="@(canEdit ? "pencil" : "eye")" class="me-1" aria-hidden="true"></i> @(canEdit ? $"Quyền Đội trưởng ({myTeamName})" : $"Thành viên (Chế độ xem - {myTeamName})")
+                </span>
+                <span class="badge @(Model.IsLineupFinalized ? "bg-success text-white" : "bg-secondary text-white")" id="badgeLineupStatus">
+                    <i data-lucide="@(Model.IsLineupFinalized ? "badge-check" : "file-text")" class="me-1" aria-hidden="true"></i> @(Model.IsLineupFinalized ? "Đã chốt đội hình" : "Đội hình nháp (chưa chốt)")
+                </span>
+            </div>
+            <h5 class="fw-bold mb-0 text-white">
+                @(isInternal ? "Xây dựng đội hình & Phân 2 đội nội bộ" : $"Xây dựng đội hình · {myTeamName}")
+            </h5>
+        </div>
+
+        @if (canEdit)
+        {
+            <!-- MANAGER ACTION BUTTONS (QĐ-03: Chỉ hiển thị cho Đội trưởng / Quản lý) -->
+            <div class="d-flex flex-wrap align-items-center gap-2" id="managerActionButtons">
+                <button type="button" class="btn btn-sm btn-outline-info" id="btnParticipantSettings" onclick="openParticipantSettingsModal()">
+                    <i data-lucide="sliders-horizontal" class="me-1" aria-hidden="true"></i> Cài đặt quân số
+                </button>
+
+                @if (isInternal)
+                {
+                    <!-- 2 TÙY CHỌN XẾP NHANH ĐẤU NỘI BỘ -->
+                    <button type="button" class="btn btn-sm btn-success fw-bold px-3 shadow" id="btnModeAVsB" onclick="triggerDivision('a_vs_b')" title="Đội A điểm cao nhất, Đội B kế tiếp, còn lại dự bị">
+                        <i data-lucide="zap" class="me-1 text-warning" aria-hidden="true"></i> Đội A vs Đội B
+                    </button>
+                    <button type="button" class="btn btn-sm btn-info text-dark fw-bold px-3 shadow" id="btnModeBalanced" onclick="triggerDivision('balanced')" title="Điểm số chia đều cân bằng cho 2 đội">
+                        <i data-lucide="scale" class="me-1" aria-hidden="true"></i> Trận đấu cân bằng
+                    </button>
+                }
+                else
+                {
+                    <!-- NÚT TỰ ĐỘNG XẾP CHO GIAO HỮU -->
+                    <button type="button" class="btn btn-sm btn-success fw-bold px-3 shadow" id="btnAutoDivide" onclick="triggerDivision('friendly')">
+                        <i data-lucide="wand-sparkles" class="me-1" aria-hidden="true"></i> Tự động xếp sơ đồ
+                    </button>
+                }
+
+                <button type="button" class="btn btn-sm btn-outline-warning fw-bold px-3 shadow-sm" id="btnSaveDraftLineup" onclick="saveLineupToServer(true)" title="Lưu bản nháp đội hình ngay cả khi chưa đủ quân">
+                    <i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu nháp
+                </button>
+                <button type="button" class="btn btn-sm btn-warning text-dark fw-bold px-3 shadow" id="btnFinalizeLineup" onclick="saveLineupToServer(false)" title="Chốt đội hình chính thức khi đã đủ quân theo thể thức sân">
+                    <i data-lucide="check-circle" class="me-1" aria-hidden="true"></i> Chốt đội hình
+                </button>
+            </div>
+        }
+    </div>
+
+    <!-- FORMAT & FORMATION PRESET SELECTORS -->
+    <div class="row g-3 align-items-center mb-3">
+        <!-- 1. Format Sân (5, 7, 11 người) -->
+        <div class="col-12 col-md-5">
+            <div class="small text-white-50 mb-1 fw-semibold">1. Chọn thể thức sân:</div>
+            <div class="btn-group w-100" role="group" aria-label="Format sân">
+                <button type="button" class="tactical-format-btn @(activePitchFormat.Contains("5") ? "active" : "")" @(canEdit ? "" : "disabled") onclick="setPitchFormat('5 người')">
+                    Sân 5 (5v5)
+                </button>
+                <button type="button" class="tactical-format-btn @(activePitchFormat.Contains("7") ? "active" : "")" @(canEdit ? "" : "disabled") onclick="setPitchFormat('7 người')">
+                    Sân 7 (7v7)
+                </button>
+                <button type="button" class="tactical-format-btn @(activePitchFormat.Contains("11") ? "active" : "")" @(canEdit ? "" : "disabled") onclick="setPitchFormat('11 người')">
+                    Sân 11 (11v11)
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Sơ đồ chiến thuật theo thể thức -->
+        <div class="col-12 col-md-7">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <div class="small text-white-50 fw-semibold">2. Sơ đồ chiến thuật (tự cập nhật khi kéo thả tự do):</div>
+            </div>
+            <select id="tacticalFormationSelect" class="form-select form-select-sm text-white border-secondary" style="background-color: #0b1612;" @(canEdit ? "" : "disabled") onchange="onFormationSelectChanged()">
+                <!-- Options populated dynamically based on active pitch format -->
+            </select>
+        </div>
+    </div>
+
+    <!-- EXPLANATION & STATS BAR -->
+    <div class="p-2 mb-3 rounded bg-black bg-opacity-30 border border-secondary border-opacity-25 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        <div class="d-flex align-items-center gap-3">
+            <div><span class="text-white-50">Tổng đá chính:</span> <strong class="text-info fs-6" id="statStartersCount">0</strong></div>
+            <div class="border-start border-secondary border-opacity-50 ps-3"><span class="text-white-50">Dự bị:</span> <strong class="text-warning fs-6" id="statSubsCount">0</strong></div>
+            <div class="border-start border-secondary border-opacity-50 ps-3"><span class="text-white-50">Đúng sở trường:</span> <strong class="text-success fs-6" id="statPrimaryCount">0%</strong></div>
+        </div>
+        <div class="text-white-50 small">
+            @if (canEdit)
+            {
+                <span><i data-lucide="move" class="text-warning me-1" aria-hidden="true"></i> <strong>Kéo thả tự do</strong> cầu thủ tới bất kỳ vị trí nào trên sân để tự đổi sơ đồ, hoặc thả đè lên thẻ khác để hoán đổi.</span>
+            }
+            else if (isInternal)
+            {
+                <span><i data-lucide="info" class="text-info me-1" aria-hidden="true"></i> Tùy chọn <strong>"Đội A vs Đội B"</strong>: Đội A mạnh nhất, Đội B kế tiếp. Tùy chọn <strong>"Trận đấu cân bằng"</strong>: Chia đều sức mạnh 2 bên.</span>
+            }
+            else
+            {
+                <span><i data-lucide="info" class="text-info me-1" aria-hidden="true"></i> Ưu tiên Thủ môn &rarr; Vị trí sở trường &rarr; Điểm kinh nghiệm. Cầu thủ điểm thấp hơn tự động vào dự bị.</span>
+            }
+        </div>
+    </div>
+
+    <!-- LINEUP READINESS / SHORTAGE BANNER (QĐ-02: hiển thị sẵn ngay từ server, không đứng ở "Đang kiểm tra...") -->
+    @{
+        int initNeededPerSide = currentFormation.PlayersPerSide;
+        int initNeededTotal = isInternal ? initNeededPerSide * 2 : initNeededPerSide;
+        int initStartersCount = Model.Lineups.Count(l => l.IsStarting && (isInternal || (viewerIsSideB ? (Model.TeamBId.HasValue && l.TeamId == Model.TeamBId.Value) : l.TeamId == Model.TeamAId)));
+        int initMissingCount = Math.Max(0, initNeededTotal - initStartersCount);
+        string initBannerClass = initMissingCount > 0 ? "alert-warning" : (Model.IsLineupFinalized ? "alert-success" : "alert-info");
+    }
+    <div id="lineupReadinessBanner" class="alert @initBannerClass py-2 px-3 mb-3 small d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div id="lineupReadinessText">
+            @if (initMissingCount > 0)
+            {
+                <i data-lucide="alert-triangle" class="me-1" aria-hidden="true"></i>
+                <strong>Chưa đủ quân (@activePitchFormat):</strong> @($"{initStartersCount}/{initNeededTotal} đá chính — còn thiếu {initMissingCount} người.")
+                <span> Chỉ có thể <strong>Lưu nháp</strong>, chưa thể Chốt đội hình.</span>
+            }
+            else if (Model.IsLineupFinalized)
+            {
+                <i data-lucide="badge-check" class="me-1" aria-hidden="true"></i>
+                <strong>Đã chốt đội hình (@activePitchFormat):</strong> @($"Đủ {initStartersCount}/{initNeededTotal} đá chính.")
+            }
+            else
+            {
+                <i data-lucide="info" class="me-1" aria-hidden="true"></i>
+                <strong>Đã đủ quân (@initStartersCount/@initNeededTotal · @activePitchFormat):</strong> <span>Bản nháp — bấm <strong>Chốt đội hình</strong> để xác nhận.</span>
+            }
+        </div>
+    </div>
+
+    <!-- TAP-TO-SWAP NOTIFICATION BANNER -->
+    <div id="swapAlertBanner" class="alert alert-info py-2 px-3 mb-3 d-none align-items-center justify-content-between shadow">
+        <div class="small">
+            <i data-lucide="arrow-left-right" class="me-1 text-primary" aria-hidden="true"></i>
+            Đang chọn: <strong id="swapPlayerName">--</strong> (<span id="swapPlayerSide">--</span>).
+            <span class="ms-1">Chạm vào cầu thủ khác trên sơ đồ đội hình hoặc Băng ghế dự bị để hoán đổi vị trí!</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="cancelSwapSelection()">Hủy</button>
+    </div>
+
+    <!-- THE PITCHES VIEW -->
+    @if (isInternal)
+    {
+        <div class="d-none d-xxl-flex justify-content-end mb-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-3" id="btnTogglePitchLayout" onclick="toggleExpandedPitches()">
+                <i data-lucide="maximize-2" class="me-1" aria-hidden="true"></i> Phóng to từng sơ đồ (1 cột)
+            </button>
+        </div>
+        <!-- CHẾ ĐỘ NỘI BỘ: HIỂN THỊ ĐỒNG THỜI 2 SA BÀN (SA BÀN ĐỘI A VÀ SA BÀN ĐỘI B) -->
+        <div class="row g-4" id="dualPitchesWrapper">
+            <!-- CỘT SA BÀN ĐỘI A -->
+            <div class="col-12 col-xxl-6 tactical-pitch-col">
+                <div class="tactical-pitch-box p-3 p-md-4 rounded-4" style="background: rgba(16, 185, 129, 0.06); border: 1.5px solid rgba(16, 185, 129, 0.4); box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 px-1">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge bg-success fs-6 px-2 py-1 shadow-sm">ĐỘI A</span>
+                            <span class="fw-bold text-white fs-6" id="labelTeamAName">@teamAName</span>
+                            <span class="tactical-formation-pill" id="formationBadgeA" title="Sơ đồ thực tế theo vị trí kéo thả trên sân Đội A"><i data-lucide="git-fork" aria-hidden="true"></i><span>--</span></span>
+                        </div>
+                        <div class="text-end small">
+                            <span class="text-white-50">Điểm TB:</span> <strong class="text-warning fs-6" id="avgScoreA">0</strong>
+                            <span class="mx-1 text-white-50">|</span>
+                            <span class="text-white-50">Đá chính:</span> <strong class="text-info fs-6" id="countA">0</strong>
+                        </div>
+                    </div>
+                    <div class="smart-pitch-container fc27-emerald-pitch" id="pitchA" data-side="A">
+                        <div class="smart-pitch-markings"></div>
+                        <div class="smart-penalty-top"></div>
+                        <div class="smart-center-line"></div>
+                        <div class="smart-center-circle"></div>
+                        <div class="smart-center-spot"></div>
+                        <div class="smart-penalty-bottom"></div>
+                        <div class="smart-goal-bottom"></div>
+                        <div class="tactical-zone-guides" aria-hidden="true">
+                            <div class="tactical-zone-band zone-fw">Tiền đạo (FW)</div>
+                            <div class="tactical-zone-band zone-mf">Tiền vệ (MF)</div>
+                            <div class="tactical-zone-band zone-df">Hậu vệ (DF)</div>
+                            <div class="tactical-zone-band zone-gk">Thủ môn (GK)</div>
+                        </div>
+                        <div class="tactical-drop-cursor" id="dropCursorA"></div>
+                        <!-- Dynamic Slots container for Team A -->
+                        <div id="pitchSlotsFieldA" data-side="A" style="position: absolute; inset: 0; z-index: 4;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CỘT SA BÀN ĐỘI B -->
+            <div class="col-12 col-xxl-6 tactical-pitch-col">
+                <div class="tactical-pitch-box p-3 p-md-4 rounded-4" style="background: rgba(234, 179, 8, 0.06); border: 1.5px solid rgba(234, 179, 8, 0.4); box-shadow: 0 8px 24px rgba(0,0,0,0.35);">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 px-1">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge bg-warning text-dark fs-6 px-2 py-1 shadow-sm">ĐỘI B</span>
+                            <span class="fw-bold text-white fs-6" id="labelTeamBName">@teamBName</span>
+                            <span class="tactical-formation-pill" id="formationBadgeB" title="Sơ đồ thực tế theo vị trí kéo thả trên sân Đội B"><i data-lucide="git-fork" aria-hidden="true"></i><span>--</span></span>
+                        </div>
+                        <div class="text-end small">
+                            <span class="text-white-50">Điểm TB:</span> <strong class="text-warning fs-6" id="avgScoreB">0</strong>
+                            <span class="mx-1 text-white-50">|</span>
+                            <span class="text-white-50">Đá chính:</span> <strong class="text-info fs-6" id="countB">0</strong>
+                        </div>
+                    </div>
+                    <div class="smart-pitch-container fc27-emerald-pitch" id="pitchB" data-side="B">
+                        <div class="smart-pitch-markings"></div>
+                        <div class="smart-penalty-top"></div>
+                        <div class="smart-center-line"></div>
+                        <div class="smart-center-circle"></div>
+                        <div class="smart-center-spot"></div>
+                        <div class="smart-penalty-bottom"></div>
+                        <div class="smart-goal-bottom"></div>
+                        <div class="tactical-zone-guides" aria-hidden="true">
+                            <div class="tactical-zone-band zone-fw">Tiền đạo (FW)</div>
+                            <div class="tactical-zone-band zone-mf">Tiền vệ (MF)</div>
+                            <div class="tactical-zone-band zone-df">Hậu vệ (DF)</div>
+                            <div class="tactical-zone-band zone-gk">Thủ môn (GK)</div>
+                        </div>
+                        <div class="tactical-drop-cursor" id="dropCursorB"></div>
+                        <!-- Dynamic Slots container for Team B -->
+                        <div id="pitchSlotsFieldB" data-side="B" style="position: absolute; inset: 0; z-index: 4;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- CHẾ ĐỘ GIAO HỮU: CHỈ HIỂN THỊ 1 SA BÀN DUY NHẤT CỦA ĐỘI MÌNH (BẢO VỆ TÍNH BẢO MẬT ĐỐI THỦ) -->
+        <div class="d-flex justify-content-between align-items-center mb-3 mx-auto" style="max-width: 820px;">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success px-2 py-1">@myTeamName</span>
+                <span class="tactical-formation-pill" id="formationBadgeSingle" title="Sơ đồ thực tế theo vị trí kéo thả"><i data-lucide="git-fork" aria-hidden="true"></i><span>--</span></span>
+            </div>
+            <div class="small text-white-50">Kéo thả tự do để chỉnh sơ đồ</div>
+        </div>
+        <div class="smart-pitch-container fc27-emerald-pitch" id="pitchSingle" data-side="@myTeamSide">
+            <div class="smart-pitch-markings"></div>
+            <div class="smart-penalty-top"></div>
+            <div class="smart-center-line"></div>
+            <div class="smart-center-circle"></div>
+            <div class="smart-center-spot"></div>
+            <div class="smart-penalty-bottom"></div>
+            <div class="smart-goal-bottom"></div>
+            <div class="tactical-zone-guides" aria-hidden="true">
+                <div class="tactical-zone-band zone-fw">Tiền đạo (FW)</div>
+                <div class="tactical-zone-band zone-mf">Tiền vệ (MF)</div>
+                <div class="tactical-zone-band zone-df">Hậu vệ (DF)</div>
+                <div class="tactical-zone-band zone-gk">Thủ môn (GK)</div>
+            </div>
+            <div class="tactical-drop-cursor" id="dropCursorSingle"></div>
+            <!-- Dynamic Slots container -->
+            <div id="pitchSlotsFieldSingle" data-side="@myTeamSide" style="position: absolute; inset: 0; z-index: 4;"></div>
+        </div>
+    }
+
+    <!-- BENCH / SUBSTITUTES TRAY -->
+    <div class="smart-bench-wrapper">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="small fw-bold text-white-50">
+                BĂNG GHẾ DỰ BỊ (<span id="benchTotalCount">0</span> cầu thủ)
+            </div>
+            @if (canEdit)
+            {
+                <div class="text-white-50 small" style="font-size: 0.75rem;">
+                    Kéo thả hoặc chạm thẻ để thay người vào sân của Đội A hoặc Đội B
+                </div>
+            }
+        </div>
+        <div class="smart-bench-list" id="benchListField" ondragover="onBenchDragOver(event)" ondrop="onBenchDrop(event)">
+            <!-- Bench Player Cards populated here -->
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CÀI ĐẶT QUÂN SỐ VÀ KHÓA VỊ TRÍ (CHỈ ĐỘI TRƯỞNG) -->
+@if (canEdit)
+{
+<div class="modal fade" id="participantSettingsModal" tabindex="-1" aria-labelledby="participantSettingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title fw-bold" id="participantSettingsModalLabel">
+                    Cài Đặt Quân Số & Ràng Buộc Đội Hình · @myTeamName
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <p class="small text-muted mb-0">
+                        Tích chọn cầu thủ ra sân tham gia thi đấu. Người không đủ suất sẽ tự động vào dự bị.
+                    </p>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" onclick="toggleSelectAllParticipants(true)">
+                            <i data-lucide="check-check" class="me-1" aria-hidden="true"></i>Chọn tất cả
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" onclick="toggleSelectAllParticipants(false)">
+                            <i data-lucide="minus-square" class="me-1" aria-hidden="true"></i>Bỏ chọn
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive" style="max-height: 380px;">
+                    <table class="table table-sm table-hover align-middle small mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th style="width: 44px;" class="text-center">
+                                    <input type="checkbox" id="chkSelectAllParticipants" class="form-check-input" checked onchange="toggleSelectAllParticipants(this.checked)" title="Chọn/Bỏ chọn tất cả" />
+                                </th>
+                                <th>Cầu thủ</th>
+                                <th>Sở trường</th>
+                                <th>Kinh nghiệm</th>
+                                <th style="width: 80px;" class="text-center">Dự bị</th>
+                                @if (isInternal)
+                                {
+                                    <th style="width: 110px;" class="text-center">Khóa bên</th>
+                                }
+                                <th style="width: 130px;" class="text-center">Khóa vị trí</th>
+                            </tr>
+                        </thead>
+                        <tbody id="participantTableBody">
+                            @foreach (var p in myTeamPlayers)
+                            {
+                                var existingLineup = Model.Lineups.FirstOrDefault(l => l.PlayerId == p.Id);
+                                bool isParticipant = existingLineup != null || !Model.Lineups.Any();
+                                bool isSub = existingLineup != null && !existingLineup.IsStarting;
+
+                                <tr id="row-p-@p.Id" data-player-id="@p.Id" data-player-name="@p.FullName">
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input chk-participant" value="@p.Id" @(isParticipant ? "checked" : "") onchange="onParticipantCheckboxChanged()" />
+                                    </td>
+                                    <td>
+                                        <strong>#@(p.KitNumber?.ToString() ?? "-") @p.FullName</strong>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border">@(p.Position ?? "Chưa rõ")</span>
+                                    </td>
+                                    <td>
+                                        <span class="small text-muted">@(p.Experience ?? "-")</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input chk-substitute" value="@p.Id" @(isSub ? "checked" : "") onchange="refreshModalParticipantCount()" />
+                                    </td>
+                                    @if (isInternal)
+                                    {
+                                        <td class="text-center">
+                                            <select class="form-select form-select-sm sel-lock-side">
+                                                <option value="">--</option>
+                                                <option value="A">Bên A</option>
+                                                <option value="B">Bên B</option>
+                                            </select>
+                                        </td>
+                                    }
+                                    <td class="text-center">
+                                        <select class="form-select form-select-sm sel-lock-slot">
+                                            <option value="">--</option>
+                                            <option value="GK">GK (Thủ môn)</option>
+                                            <option value="CB">CB (Trung vệ)</option>
+                                            <option value="LB">LB (Hậu vệ T)</option>
+                                            <option value="RB">RB (Hậu vệ P)</option>
+                                            <option value="CM">CM (Tiền vệ giữa)</option>
+                                            <option value="LM">LM (Tiền vệ T)</option>
+                                            <option value="RM">RM (Tiền vệ P)</option>
+                                            <option value="ST">ST (Tiền đạo)</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between py-2">
+                <div class="small">
+                    Đã chọn tham gia: <strong class="text-primary" id="modalTotalPart">0</strong> |
+                    Chỉ định dự bị: <strong class="text-warning" id="modalTotalSub">0</strong>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                    @if (isInternal)
+                    {
+                        <button type="button" class="btn btn-success btn-sm fw-bold px-3" onclick="applyModalSettingsAndDivide('a_vs_b')">
+                            <i data-lucide="zap" class="me-1 text-warning" aria-hidden="true"></i> Xếp Đội A vs B
+                        </button>
+                        <button type="button" class="btn btn-info btn-sm fw-bold px-3" onclick="applyModalSettingsAndDivide('balanced')">
+                            <i data-lucide="scale" class="me-1" aria-hidden="true"></i> Xếp Trận Cân Bằng
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary btn-sm fw-bold px-3" onclick="applyModalSettingsAndDivide('friendly')">
+                            <i data-lucide="wand-sparkles" class="me-1" aria-hidden="true"></i> Áp dụng & Xếp đội hình
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+<script>
+    // =========================================================================
+    // REUSABLE FORMATION TEMPLATES & CONFIGURATION
+    // =========================================================================
+    const formationTemplates = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(allFormations));
+    const isInternalMatch = @(isInternal ? "true" : "false");
+    const isManagerA = @(isManagerA ? "true" : "false");
+    const isManagerB = @(isManagerB ? "true" : "false");
+    const canManage = @(canEdit ? "true" : "false");
+    const myTeamSide = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(myTeamSide));
+    const myTeamName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(myTeamName));
+    const teamAName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(teamAName));
+    const teamBName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(teamBName));
+    const tacticalMatchId = '@Model.Id';
+    let currentLineupRevision = @Model.LineupRevision;
+    let selectedPitchFormat = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(activePitchFormat));
+    let activeFormationCode = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FormationCode ?? currentFormation.Code));
+    let isManagerRole = canManage;
+    let selectedSwapSource = null; // { playerId, side, slotCode, playerName, isBench }
+    let draggedTokenData = null;   // { playerId, side, slotCode, playerName, isBench }
+    let currentDivisionMode = isInternalMatch ? 'a_vs_b' : 'friendly';
+    let isLineupDirty = false;
+
+    function toGeneralCategory(code) {
+        const c = String(code || '').toUpperCase().trim();
+        if (!c) return 'MF';
+        if (c === 'GK' || c.includes('THỦ MÔN') || c.includes('GOAL')) return 'GK';
+        if (c.startsWith('DF') || c.startsWith('CB') || c === 'LB' || c === 'RB' || c === 'LCB' || c === 'RCB' || c.includes('HẬU VỆ') || c.includes('TRUNG VỆ')) return 'DF';
+        if (c.startsWith('FW') || c.startsWith('ST') || c === 'CF' || c === 'LW' || c === 'RW' || c.includes('TIỀN ĐẠO')) return 'FW';
+        return 'MF';
+    }
+
+    function parseSavedAssignedPosition(assignedPos, fallbackCode) {
+        const raw = String(assignedPos || '');
+        const pipeIdx = raw.indexOf('|');
+        if (pipeIdx > 0) {
+            const codePart = raw.substring(0, pipeIdx).trim();
+            const coordParts = raw.substring(pipeIdx + 1).split(',');
+            if (coordParts.length === 2) {
+                const x = parseFloat(coordParts[0]);
+                const y = parseFloat(coordParts[1]);
+                if (!Number.isNaN(x) && !Number.isNaN(y)) {
+                    return { slotCode: codePart || fallbackCode || 'SLOT', xPercent: x, yPercent: y };
+                }
+            }
+        }
+        return { slotCode: fallbackCode || raw || 'SLOT', xPercent: null, yPercent: null };
+    }
+
+    let isLineupFinalized = @(Model.IsLineupFinalized ? "true" : "false");
+
+    function updateLineupStatusBadge() {
+        const statusBadge = document.getElementById('badgeLineupStatus');
+        if (!statusBadge) return;
+        if (isLineupFinalized) {
+            statusBadge.className = 'badge bg-success text-white';
+            statusBadge.innerHTML = '<i data-lucide="badge-check" class="me-1" aria-hidden="true"></i> Đã chốt đội hình';
+        } else {
+            statusBadge.className = 'badge bg-secondary text-white';
+            statusBadge.innerHTML = '<i data-lucide="file-text" class="me-1" aria-hidden="true"></i> Đội hình nháp (chưa chốt)';
+        }
+    }
+
+    function markLineupDirty() {
+        if (!isManagerRole) return;
+        isLineupDirty = true;
+        const btnSave = document.getElementById('btnSaveDraftLineup');
+        if (btnSave) {
+            btnSave.classList.add('btn-warning-pulse');
+            if (!btnSave.querySelector('.dirty-indicator')) {
+                const dot = document.createElement('span');
+                dot.className = 'dirty-indicator ms-1 badge bg-danger text-white rounded-pill';
+                dot.style.fontSize = '0.7rem';
+                dot.innerText = '● Chưa lưu';
+                btnSave.appendChild(dot);
+            }
+        }
+    }
+
+    function clearLineupDirty() {
+        isLineupDirty = false;
+        const btnSave = document.getElementById('btnSaveDraftLineup');
+        if (btnSave) {
+            btnSave.classList.remove('btn-warning-pulse');
+            const dot = btnSave.querySelector('.dirty-indicator');
+            if (dot) dot.remove();
+        }
+    }
+
+    window.addEventListener('beforeunload', function (e) {
+        if (isLineupDirty) {
+            e.preventDefault();
+            e.returnValue = 'Bạn có thay đổi đội hình/sơ đồ chưa được lưu. Rời đi sẽ làm mất dữ liệu?';
+            return e.returnValue;
+        }
+    });
+
+    // Roster Seeds
+    const myTeamPlayerSeeds = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(myTeamPlayers.Select(p => new {
+        playerId = p.Id.ToString(),
+        playerName = p.FullName,
+        kitNumber = p.KitNumber,
+        photoUrl = p.PhotoUrl,
+        preferredFoot = p.PreferredFoot,
+        experience = p.Experience,
+        playStyles = AloBall.Web.Models.PlayStyleCatalog.NormalizeRaw(p.PlayStyles),
+        category = AloBall.Web.Services.TeamDivision.PositionCompatibilityMatrix.NormalizePositionString(p.Position ?? "MF")
+    })));
+
+    // Xball PlayStyle SVG Map & Catalog
+    const fc27SvgMap = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(AloBall.Web.Models.PlayStyleCatalog.All.ToDictionary(s => s.Code, s => s.SvgPath)));
+    const fc27CatalogMap = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(AloBall.Web.Models.PlayStyleCatalog.All.ToDictionary(s => s.Code, s => new { code = s.Code, nameVi = s.NameVi, nameEn = s.NameEn, category = s.Category })));
+    window.fc27SvgMap = fc27SvgMap;
+    window.fc27CatalogMap = fc27CatalogMap;
+
+    function getPlayerPlayStyles(player) {
+        if (!player) return '';
+        const seed = myTeamPlayerSeeds.find(s => s.playerId && player.playerId && s.playerId.toLowerCase() === player.playerId.toLowerCase());
+        let raw = player.playStyles || player.PlayStyles || (seed ? seed.playStyles : '');
+        if (raw && typeof raw === 'string' && raw.trim().length > 0) {
+            const tokens = raw.split(',').map(t => t.trim()).filter(Boolean);
+            tokens.sort((a, b) => (b.endsWith('+') ? 1 : 0) - (a.endsWith('+') ? 1 : 0));
+            return tokens.slice(0, 4).join(',');
+        }
+        return ''; // Không gán thì không hiển thị
+    }
+
+    // Lineup In-Memory State
+    let sideASlots = []; // Array of slot assignments for Team A
+    let sideBSlots = []; // Array of slot assignments for Team B
+    let benchPlayers = []; // Substitutes
+
+    document.addEventListener("DOMContentLoaded", function () {
+        initPitchFormatPresets();
+        populateInitialLineupState();
+        updateRoleAndPermissions();
+        bindAllPitchDropZones();
+        renderAllTacticalPitches();
+        renderBenchTray();
+        updateTacticalStats();
+        syncAutoDetectedFormations(null, false);
+    });
+
+    // Populate initial formation options and match format
+    function initPitchFormatPresets() {
+        populateFormationDropdown(selectedPitchFormat);
+    }
+
+    function setPitchFormat(format) {
+        if (!isManagerRole) return;
+        selectedPitchFormat = format;
+
+        // Cập nhật giao diện nút format
+        document.querySelectorAll('.tactical-format-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.innerText.includes(format.replace(' người', '')));
+        });
+
+        populateFormationDropdown(format);
+
+        // Chọn sơ đồ đầu tiên của thể thức này và kích hoạt chia tự động tức thì
+        const selectEl = document.getElementById('tacticalFormationSelect');
+        if (selectEl && selectEl.options.length > 0) {
+            activeFormationCode = selectEl.value;
+            triggerDivision(currentDivisionMode);
+            syncAutoDetectedFormations(null, false);
+            markLineupDirty();
+        }
+    }
+
+    function populateFormationDropdown(format) {
+        const selectEl = document.getElementById('tacticalFormationSelect');
+        if (!selectEl) return;
+        selectEl.innerHTML = '';
+
+        const matching = formationTemplates.filter(f => (f.pitchType || f.PitchType) === format);
+        matching.forEach(f => {
+            const code = f.code || f.Code;
+            const name = f.name || f.Name;
+            const players = f.playersPerSide || f.PlayersPerSide;
+
+            const opt = document.createElement('option');
+            opt.value = code;
+            opt.text = `${name} (${players} người/bên)`;
+            if (code === activeFormationCode) opt.selected = true;
+            selectEl.appendChild(opt);
+        });
+
+        if (selectEl.options.length > 0 && !matching.some(f => (f.code || f.Code) === activeFormationCode)) {
+            // Giữ lại custom code nếu là sơ đồ kéo thả đã lưu
+            if (activeFormationCode && activeFormationCode.includes('_')) {
+                const digits = activeFormationCode.split('_')[1] || '';
+                const pretty = digits.includes('-') ? digits : digits.split('').join('-');
+                const players = format.includes('5') ? 5 : format.includes('11') ? 11 : 7;
+                if (pretty) {
+                    const customOpt = document.createElement('option');
+                    customOpt.value = activeFormationCode;
+                    customOpt.dataset.custom = 'true';
+                    customOpt.text = `${pretty} (Sơ đồ tùy chỉnh · ${players} người/bên)`;
+                    customOpt.selected = true;
+                    selectEl.appendChild(customOpt);
+                    return;
+                }
+            }
+            selectEl.selectedIndex = 0;
+            activeFormationCode = selectEl.value;
+        }
+    }
+
+    function onFormationSelectChanged() {
+        if (!isManagerRole) return;
+        const selectEl = document.getElementById('tacticalFormationSelect');
+        if (selectEl) {
+            const opt = selectEl.options[selectEl.selectedIndex];
+            if (opt && opt.dataset.custom === 'true') return;
+            activeFormationCode = selectEl.value;
+            triggerDivision(currentDivisionMode);
+            syncAutoDetectedFormations(null, false);
+            markLineupDirty();
+        }
+    }
+
+    function updateRoleAndPermissions() {
+        isManagerRole = canManage;
+
+        const badgeEl = document.getElementById('badgeRoleIndicator');
+        if (badgeEl) {
+            if (isManagerRole) {
+                badgeEl.className = 'badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50';
+                badgeEl.innerHTML = '<i data-lucide="pencil" class="me-1" aria-hidden="true"></i> Quyền Đội trưởng (' + escapeHtml(myTeamName) + ')';
+            } else {
+                badgeEl.className = 'badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-50';
+                badgeEl.innerHTML = '<i data-lucide="eye" class="me-1" aria-hidden="true"></i> Thành viên (Chế độ xem - ' + escapeHtml(myTeamName) + ')';
+            }
+        }
+
+        const actionsEl = document.getElementById('managerActionButtons');
+        if (actionsEl) {
+            actionsEl.style.display = isManagerRole ? 'flex' : 'none';
+        }
+
+        document.querySelectorAll('.tactical-format-btn').forEach(btn => {
+            btn.disabled = !isManagerRole;
+        });
+        const selectEl = document.getElementById('tacticalFormationSelect');
+        if (selectEl) selectEl.disabled = !isManagerRole;
+    }
+
+    // Initialize state from existing lineups in model
+    function populateInitialLineupState() {
+        const presetSlots = getNormalizedFormationSlots();
+
+        function resolveInitialSlotCoords(slotCode, fallbackIndex) {
+            const match = presetSlots.find(s => s.slotCode === slotCode);
+            if (match) return { xPercent: match.xPercent, yPercent: match.yPercent, slotName: match.slotName, category: match.category };
+            const byIdx = presetSlots[fallbackIndex % Math.max(1, presetSlots.length)];
+            if (byIdx) return { xPercent: byIdx.xPercent, yPercent: byIdx.yPercent, slotName: slotCode, category: toGeneralCategory(slotCode) };
+            return { xPercent: 50, yPercent: 50, slotName: slotCode, category: toGeneralCategory(slotCode) };
+        }
+
+        @foreach (var l in Model.Lineups)
+        {
+            bool isForSideA = isInternal ? (l.TeamSide == "A" || l.TeamSide == null) : (l.TeamId == Model.TeamAId);
+            bool isForSideB = isInternal ? (l.TeamSide == "B") : (Model.TeamBId.HasValue && l.TeamId == Model.TeamBId.Value);
+
+            // Khi là trận giao hữu, chỉ nạp dữ liệu của đội người dùng đang xem
+            bool isRelevant = isInternal || (viewerIsSideB ? isForSideB : isForSideA);
+
+            if (isRelevant)
+            {
+                if (l.IsStarting && (isForSideA || isForSideB))
+                {
+                    var targetArr = isForSideA ? "sideASlots" : "sideBSlots";
+                    <text>
+                    (function () {
+                        const parsed = parseSavedAssignedPosition(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.AssignedPosition ?? "")), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.AssignedSlotCode ?? "SLOT")));
+                        const resolved = resolveInitialSlotCoords(parsed.slotCode, @(targetArr).length);
+                        const natCat = toGeneralCategory(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.Position ?? "MF")));
+                        const slotCat = toGeneralCategory(parsed.slotCode || resolved.category);
+                        @(targetArr).push({
+                            slotCode: parsed.slotCode,
+                            slotName: resolved.slotName,
+                            category: slotCat,
+                            naturalCategory: natCat,
+                            xPercent: parsed.xPercent !== null ? parsed.xPercent : resolved.xPercent,
+                            yPercent: parsed.yPercent !== null ? parsed.yPercent : resolved.yPercent,
+                            playerId: '@l.PlayerId',
+                            playerName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.FullName ?? "")),
+                            kitNumber: @(l.Player?.KitNumber?.ToString() ?? "null"),
+                            photoUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.PhotoUrl ?? "")),
+                            preferredFoot: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.PreferredFoot ?? "")),
+                            experience: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.Experience ?? "")),
+                            playStyles: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.PlayStyles ?? "")),
+                            isPrimaryPosition: natCat === slotCat,
+                            assignmentReason: parsed.xPercent !== null ? 'Vị trí tùy chỉnh' : 'Đã lưu đội hình'
+                        });
+                    })();
+                    </text>
+                }
+                else if (!l.IsStarting)
+                {
+                    <text>
+                    benchPlayers.push({
+                        playerId: '@l.PlayerId',
+                        playerName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.FullName ?? "")),
+                        kitNumber: @(l.Player?.KitNumber?.ToString() ?? "null"),
+                        photoUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.PhotoUrl ?? "")),
+                        preferredFoot: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.PreferredFoot ?? "")),
+                        experience: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.Experience ?? "")),
+                        playStyles: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.PlayStyles ?? "")),
+                        category: toGeneralCategory(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.Position ?? "MF"))),
+                        naturalCategory: toGeneralCategory(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(l.Player?.Position ?? "MF"))),
+                        designatedSide: '@(isForSideA ? "A" : "B")',
+                        substituteReason: 'Dự bị chiến thuật'
+                    });
+                    </text>
+                }
+            }
+        }
+
+        // Nếu trận chưa có đội hình lưu trước đó: Tự động sắp sẵn
+        if (sideASlots.length === 0 && myTeamPlayerSeeds.length > 0) {
+            triggerDivision(isInternalMatch ? 'a_vs_b' : 'friendly');
+        } else {
+            syncAutoDetectedFormations(null, false);
+        }
+    }
+
+    // =========================================================================
+    // SMART DIVISION ENGINES (ĐỘI A VS ĐỘI B & TRẬN ĐẤU CÂN BẰNG)
+    // =========================================================================
+    function getPlayerSkillScore(p) {
+        let score = 70;
+        const exp = (p.experience || p.Experience || '').toLowerCase();
+        if (exp.includes('chuyên nghiệp') || exp.includes('bán chuyên') || exp.includes('ăn tập')) score = 95;
+        else if (exp.includes('5+') || exp.includes('> 5') || exp.includes('trên 5')) score = 88;
+        else if (exp.includes('3-5') || exp.includes('4')) score = 82;
+        else if (exp.includes('1-2') || exp.includes('2-3') || exp.includes('1-3')) score = 76;
+        else if (exp.includes('< 1') || exp.includes('mới')) score = 70;
+
+        const kit = p.kitNumber ?? p.KitNumber;
+        if (kit && kit < 20) score += 2;
+        return score;
+    }
+
+    function getNormalizedFormationSlots() {
+        const activeFormation =
+            formationTemplates.find(f => (f.code || f.Code) === activeFormationCode) ||
+            formationTemplates.find(f => (f.pitchType || f.PitchType) === selectedPitchFormat) ||
+            formationTemplates[0];
+        if (!activeFormation) return [];
+        const rawSlots = activeFormation.slots || activeFormation.Slots || [];
+        return rawSlots.map(s => ({
+            slotCode: s.slotCode || s.SlotCode,
+            slotName: s.slotName || s.SlotName,
+            category: s.category || s.Category,
+            xPercent: s.xPercent ?? s.XPercent ?? 50,
+            yPercent: s.yPercent ?? s.YPercent ?? 50
+        }));
+    }
+
+    function triggerDivision(mode) {
+        if (!isManagerRole) return;
+        currentDivisionMode = mode;
+
+        // Feedback loading trên nút
+        const btnAVsB = document.getElementById('btnModeAVsB');
+        const btnBalanced = document.getElementById('btnModeBalanced');
+        const btnAuto = document.getElementById('btnAutoDivide');
+
+        if (mode === 'a_vs_b' && btnAVsB) btnAVsB.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Đang xếp...`;
+        if (mode === 'balanced' && btnBalanced) btnBalanced.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Đang chia...`;
+        if (mode === 'friendly' && btnAuto) btnAuto.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Đang xếp...`;
+
+        // Lấy ứng viên từ Modal hoặc toàn bộ danh sách
+        const selectedIds = getSelectedModalParticipantIds();
+        let candidatePool = myTeamPlayerSeeds;
+        if (selectedIds && selectedIds.length > 0) {
+            candidatePool = myTeamPlayerSeeds.filter(p => {
+                const id = p.playerId || p.PlayerId;
+                return selectedIds.some(sel => sel.toLowerCase() === id.toLowerCase());
+            });
+        }
+
+        // Chạy chia đội tương ứng
+        if (isInternalMatch) {
+            if (mode === 'a_vs_b') {
+                runInternalDivision_AVsB(candidatePool);
+            } else {
+                runInternalDivision_Balanced(candidatePool);
+            }
+        } else {
+            runFriendlySingleDivision(candidatePool);
+        }
+
+        setTimeout(() => {
+            if (btnAVsB) btnAVsB.innerHTML = `<i data-lucide="zap" class="me-1 text-warning" aria-hidden="true"></i> Đội A vs Đội B`;
+            if (btnBalanced) btnBalanced.innerHTML = `<i data-lucide="scale" class="me-1" aria-hidden="true"></i> Trận đấu cân bằng`;
+            if (btnAuto) btnAuto.innerHTML = `<i data-lucide="wand-sparkles" class="me-1" aria-hidden="true"></i> Tự động xếp sơ đồ`;
+        }, 300);
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. TÙY CHỌN 1: "ĐỘI A VS ĐỘI B"
+    // Điểm Đội A cao nhất, Đội B từng vị trí điểm thấp hơn A, còn lại dự bị
+    // -------------------------------------------------------------------------
+    function runInternalDivision_AVsB(candidatePool) {
+        const formationSlots = getNormalizedFormationSlots();
+        if (formationSlots.length === 0) return;
+
+        sideASlots.length = 0;
+        sideBSlots.length = 0;
+        benchPlayers.length = 0;
+
+        const normalizedPool = (candidatePool || []).map(p => ({
+            playerId: p.playerId || p.PlayerId,
+            playerName: p.playerName || p.PlayerName,
+            kitNumber: p.kitNumber ?? p.KitNumber,
+            photoUrl: p.photoUrl || p.PhotoUrl,
+            preferredFoot: p.preferredFoot || p.PreferredFoot,
+            experience: p.experience || p.Experience,
+            category: toGeneralCategory(p.category || p.Category || 'MF'),
+            playStyles: p.playStyles || p.PlayStyles || ''
+        }));
+
+        const explicitSubIds = getSelectedModalSubstituteIds() || [];
+        const pool = normalizedPool.filter(p => !explicitSubIds.some(id => id.toLowerCase() === p.playerId.toLowerCase()));
+        const forcedSubs = normalizedPool.filter(p => explicitSubIds.some(id => id.toLowerCase() === p.playerId.toLowerCase()));
+
+        // Sắp xếp giảm dần theo điểm năng lực
+        const sortedPool = [...pool].sort((a, b) => getPlayerSkillScore(b) - getPlayerSkillScore(a));
+        const assignedIds = new Set();
+
+        // --- BƯỚC 1: XẾP ĐỘI A (LẤY NHỮNG CẦU THỦ ĐIỂM CAO NHẤT) ---
+        // 1.1 GK cho Đội A
+        const gkSlotA = formationSlots.find(s => s.category === 'GK');
+        if (gkSlotA) {
+            let bestGk = sortedPool.find(p => !assignedIds.has(p.playerId) && p.category === 'GK') || sortedPool.find(p => !assignedIds.has(p.playerId));
+            if (bestGk) {
+                assignedIds.add(bestGk.playerId);
+                sideASlots.push(buildAssignedSlot(gkSlotA, bestGk, 'Đội A - Thủ môn xuất sắc nhất'));
+            }
+        }
+        // 1.2 Outfield khớp vị trí cho Đội A
+        const outfieldSlotsA = formationSlots.filter(s => s.category !== 'GK');
+        outfieldSlotsA.forEach(slot => {
+            const match = sortedPool.find(p => !assignedIds.has(p.playerId) && p.category === slot.category);
+            if (match) {
+                assignedIds.add(match.playerId);
+                sideASlots.push(buildAssignedSlot(slot, match, 'Đội A - Đúng sở trường'));
+            }
+        });
+        // 1.3 Lấp đầy các vị trí còn lại của Đội A bằng cầu thủ điểm cao nhất
+        outfieldSlotsA.forEach(slot => {
+            if (!sideASlots.some(s => s.slotCode === slot.slotCode)) {
+                const nextBest = sortedPool.find(p => !assignedIds.has(p.playerId));
+                if (nextBest) {
+                    assignedIds.add(nextBest.playerId);
+                    sideASlots.push(buildAssignedSlot(slot, nextBest, 'Đội A - Phân bổ chiến thuật'));
+                }
+            }
+        });
+
+        // --- BƯỚC 2: XẾP ĐỘI B (CÁC VỊ TRÍ KẾ TIẾP, ĐIỂM THẤP HƠN ĐỘI A) ---
+        // 2.1 GK cho Đội B
+        const gkSlotB = formationSlots.find(s => s.category === 'GK');
+        if (gkSlotB) {
+            let secondGk = sortedPool.find(p => !assignedIds.has(p.playerId) && p.category === 'GK') || sortedPool.find(p => !assignedIds.has(p.playerId));
+            if (secondGk) {
+                assignedIds.add(secondGk.playerId);
+                sideBSlots.push(buildAssignedSlot(gkSlotB, secondGk, 'Đội B - Thủ môn kế tiếp'));
+            }
+        }
+        // 2.2 Outfield khớp vị trí cho Đội B
+        const outfieldSlotsB = formationSlots.filter(s => s.category !== 'GK');
+        outfieldSlotsB.forEach(slot => {
+            const match = sortedPool.find(p => !assignedIds.has(p.playerId) && p.category === slot.category);
+            if (match) {
+                assignedIds.add(match.playerId);
+                sideBSlots.push(buildAssignedSlot(slot, match, 'Đội B - Đúng sở trường'));
+            }
+        });
+        // 2.3 Lấp đầy các vị trí còn lại của Đội B
+        outfieldSlotsB.forEach(slot => {
+            if (!sideBSlots.some(s => s.slotCode === slot.slotCode)) {
+                const nextBest = sortedPool.find(p => !assignedIds.has(p.playerId));
+                if (nextBest) {
+                    assignedIds.add(nextBest.playerId);
+                    sideBSlots.push(buildAssignedSlot(slot, nextBest, 'Đội B - Phân bổ chiến thuật'));
+                }
+            }
+        });
+
+        // --- BƯỚC 3: CÁC CẦU THỦ CÒN LẠI VÀO BĂNG GHẾ DỰ BỊ ---
+        forcedSubs.forEach(p => benchPlayers.push(buildBenchPlayer(p, 'Dự bị chỉ định', 'A')));
+        sortedPool.forEach(p => {
+            if (!assignedIds.has(p.playerId)) {
+                benchPlayers.push(buildBenchPlayer(p, 'Dự bị chiến thuật', 'B'));
+            }
+        });
+
+        renderAllTacticalPitches();
+        renderBenchTray();
+        updateTacticalStats();
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. TÙY CHỌN 2: "TRẬN ĐẤU CÂN BẰNG"
+    // Điểm số và sức mạnh chia đều cho 2 đội (Alternating / Balanced Draft)
+    // -------------------------------------------------------------------------
+    function runInternalDivision_Balanced(candidatePool) {
+        const formationSlots = getNormalizedFormationSlots();
+        if (formationSlots.length === 0) return;
+
+        sideASlots.length = 0;
+        sideBSlots.length = 0;
+        benchPlayers.length = 0;
+
+        const normalizedPool = (candidatePool || []).map(p => ({
+            playerId: p.playerId || p.PlayerId,
+            playerName: p.playerName || p.PlayerName,
+            kitNumber: p.kitNumber ?? p.KitNumber,
+            photoUrl: p.photoUrl || p.PhotoUrl,
+            preferredFoot: p.preferredFoot || p.PreferredFoot,
+            experience: p.experience || p.Experience,
+            category: toGeneralCategory(p.category || p.Category || 'MF'),
+            playStyles: p.playStyles || p.PlayStyles || ''
+        }));
+
+        const explicitSubIds = getSelectedModalSubstituteIds() || [];
+        const pool = normalizedPool.filter(p => !explicitSubIds.some(id => id.toLowerCase() === p.playerId.toLowerCase()));
+        const forcedSubs = normalizedPool.filter(p => explicitSubIds.some(id => id.toLowerCase() === p.playerId.toLowerCase()));
+
+        // Sắp xếp giảm dần theo điểm
+        const sortedPool = [...pool].sort((a, b) => getPlayerSkillScore(b) - getPlayerSkillScore(a));
+        const assignedIds = new Set();
+
+        let totalScoreA = 0;
+        let totalScoreB = 0;
+
+        // 2.1 Chia Thủ môn (GK)
+        const gkSlot = formationSlots.find(s => s.category === 'GK');
+        if (gkSlot) {
+            const gks = sortedPool.filter(p => p.category === 'GK');
+            if (gks.length >= 2) {
+                // GK1 -> A, GK2 -> B
+                assignedIds.add(gks[0].playerId);
+                sideASlots.push(buildAssignedSlot(gkSlot, gks[0], 'GK Đội A (Cân bằng)'));
+                totalScoreA += getPlayerSkillScore(gks[0]);
+
+                assignedIds.add(gks[1].playerId);
+                sideBSlots.push(buildAssignedSlot(gkSlot, gks[1], 'GK Đội B (Cân bằng)'));
+                totalScoreB += getPlayerSkillScore(gks[1]);
+            } else if (gks.length === 1) {
+                assignedIds.add(gks[0].playerId);
+                sideASlots.push(buildAssignedSlot(gkSlot, gks[0], 'GK Đội A'));
+                totalScoreA += getPlayerSkillScore(gks[0]);
+
+                const subGk = sortedPool.find(p => !assignedIds.has(p.playerId));
+                if (subGk) {
+                    assignedIds.add(subGk.playerId);
+                    sideBSlots.push(buildAssignedSlot(gkSlot, subGk, 'GK Đội B (Bù trừ)'));
+                    totalScoreB += getPlayerSkillScore(subGk);
+                }
+            }
+        }
+
+        // 2.2 Chia theo từng nhóm vị trí Outfield: DF -> MF -> FW
+        const categories = ['DF', 'MF', 'FW'];
+        categories.forEach(cat => {
+            const slotsOfCat = formationSlots.filter(s => s.category === cat);
+            const candidates = sortedPool.filter(p => !assignedIds.has(p.playerId) && p.category === cat);
+
+            slotsOfCat.forEach((slot, idx) => {
+                // Ô cho Đội A
+                if (!sideASlots.some(s => s.slotCode === slot.slotCode)) {
+                    // Chọn cầu thủ sao cho cân bằng tổng điểm
+                    let pick = null;
+                    if (candidates.length > 0) {
+                        // Nếu A đang thấp điểm hơn B, lấy người điểm cao hơn
+                        if (totalScoreA <= totalScoreB) {
+                            pick = candidates.shift();
+                        } else if (candidates.length > 1) {
+                            pick = candidates.splice(1, 1)[0];
+                        } else {
+                            pick = candidates.shift();
+                        }
+                    }
+                    if (pick) {
+                        assignedIds.add(pick.playerId);
+                        sideASlots.push(buildAssignedSlot(slot, pick, 'Cân bằng sở trường'));
+                        totalScoreA += getPlayerSkillScore(pick);
+                    }
+                }
+
+                // Ô cho Đội B
+                if (!sideBSlots.some(s => s.slotCode === slot.slotCode)) {
+                    let pick = null;
+                    if (candidates.length > 0) {
+                        pick = candidates.shift();
+                    }
+                    if (pick) {
+                        assignedIds.add(pick.playerId);
+                        sideBSlots.push(buildAssignedSlot(slot, pick, 'Cân bằng sở trường'));
+                        totalScoreB += getPlayerSkillScore(pick);
+                    }
+                }
+            });
+        });
+
+        // 2.3 Lấp đầy các vị trí còn trống theo nguyên tắc Greedy bù trừ tổng điểm
+        const remainingOutfieldSlots = formationSlots.filter(s => s.category !== 'GK');
+        remainingOutfieldSlots.forEach(slot => {
+            if (!sideASlots.some(s => s.slotCode === slot.slotCode)) {
+                const cand = sortedPool.find(p => !assignedIds.has(p.playerId));
+                if (cand) {
+                    assignedIds.add(cand.playerId);
+                    sideASlots.push(buildAssignedSlot(slot, cand, 'Cân bằng quân số'));
+                    totalScoreA += getPlayerSkillScore(cand);
+                }
+            }
+            if (!sideBSlots.some(s => s.slotCode === slot.slotCode)) {
+                const cand = sortedPool.find(p => !assignedIds.has(p.playerId));
+                if (cand) {
+                    assignedIds.add(cand.playerId);
+                    sideBSlots.push(buildAssignedSlot(slot, cand, 'Cân bằng quân số'));
+                    totalScoreB += getPlayerSkillScore(cand);
+                }
+            }
+        });
+
+        // 2.4 Cầu thủ còn lại vào Dự bị
+        forcedSubs.forEach(p => benchPlayers.push(buildBenchPlayer(p, 'Dự bị chỉ định', 'A')));
+        sortedPool.forEach(p => {
+            if (!assignedIds.has(p.playerId)) {
+                benchPlayers.push(buildBenchPlayer(p, 'Dự bị chiến thuật', 'B'));
+            }
+        });
+
+        renderAllTacticalPitches();
+        renderBenchTray();
+        updateTacticalStats();
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. TỰ ĐỘNG XẾP CHO TRẬN GIAO HỮU (CHỈ 1 ĐỘI CỦA MÌNH)
+    // -------------------------------------------------------------------------
+    function runFriendlySingleDivision(candidatePool) {
+        const formationSlots = getNormalizedFormationSlots();
+        if (formationSlots.length === 0) return;
+
+        const targetSlots = myTeamSide === 'B' ? sideBSlots : sideASlots;
+        targetSlots.length = 0;
+        benchPlayers.length = 0;
+
+        const normalizedPool = (candidatePool || []).map(p => ({
+            playerId: p.playerId || p.PlayerId,
+            playerName: p.playerName || p.PlayerName,
+            kitNumber: p.kitNumber ?? p.KitNumber,
+            photoUrl: p.photoUrl || p.PhotoUrl,
+            preferredFoot: p.preferredFoot || p.PreferredFoot,
+            experience: p.experience || p.Experience,
+            category: toGeneralCategory(p.category || p.Category || 'MF'),
+            playStyles: p.playStyles || p.PlayStyles || ''
+        }));
+
+        const explicitSubIds = getSelectedModalSubstituteIds() || [];
+        const pool = normalizedPool.filter(p => !explicitSubIds.some(id => id.toLowerCase() === p.playerId.toLowerCase()));
+        const forcedSubs = normalizedPool.filter(p => explicitSubIds.some(id => id.toLowerCase() === p.playerId.toLowerCase()));
+
+        const sortedPool = [...pool].sort((a, b) => getPlayerSkillScore(b) - getPlayerSkillScore(a));
+        const assignedIds = new Set();
+
+        // GK
+        const gkSlot = formationSlots.find(s => s.category === 'GK');
+        if (gkSlot) {
+            let bestGk = sortedPool.find(p => p.category === 'GK') || sortedPool[0];
+            if (bestGk) {
+                assignedIds.add(bestGk.playerId);
+                targetSlots.push(buildAssignedSlot(gkSlot, bestGk, 'Thủ môn sở trường'));
+            }
+        }
+        // Outfield sở trường
+        const outfieldSlots = formationSlots.filter(s => s.category !== 'GK');
+        outfieldSlots.forEach(slot => {
+            const match = sortedPool.find(p => !assignedIds.has(p.playerId) && p.category === slot.category);
+            if (match) {
+                assignedIds.add(match.playerId);
+                targetSlots.push(buildAssignedSlot(slot, match, 'Đúng sở trường'));
+            }
+        });
+        // Lấp đầy ô trống
+        outfieldSlots.forEach(slot => {
+            if (!targetSlots.some(s => s.slotCode === slot.slotCode)) {
+                const next = sortedPool.find(p => !assignedIds.has(p.playerId));
+                if (next) {
+                    assignedIds.add(next.playerId);
+                    targetSlots.push(buildAssignedSlot(slot, next, 'Phân bổ chiến thuật'));
+                }
+            }
+        });
+        // Dự bị
+        forcedSubs.forEach(p => benchPlayers.push(buildBenchPlayer(p, 'Dự bị chỉ định', myTeamSide)));
+        sortedPool.forEach(p => {
+            if (!assignedIds.has(p.playerId)) {
+                benchPlayers.push(buildBenchPlayer(p, 'Dự bị chiến thuật', myTeamSide));
+            }
+        });
+
+        renderAllTacticalPitches();
+        renderBenchTray();
+        updateTacticalStats();
+    }
+
+    // Helper tạo object slot đá chính
+    function buildAssignedSlot(slotDef, player, reason) {
+        const natCat = toGeneralCategory(player.naturalCategory || player.category || 'MF');
+        const slotCat = toGeneralCategory(slotDef.category || slotDef.slotCode || 'MF');
+        return {
+            slotCode: slotDef.slotCode,
+            slotName: slotDef.slotName,
+            category: slotCat,
+            naturalCategory: natCat,
+            xPercent: slotDef.xPercent,
+            yPercent: slotDef.yPercent,
+            playerId: player.playerId,
+            playerName: player.playerName,
+            kitNumber: player.kitNumber,
+            photoUrl: player.photoUrl,
+            preferredFoot: player.preferredFoot,
+            experience: player.experience,
+            playStyles: player.playStyles || player.PlayStyles || "",
+            isPrimaryPosition: natCat === slotCat,
+            assignmentReason: reason
+        };
+    }
+
+    // Helper tạo object dự bị
+    function buildBenchPlayer(player, reason, side) {
+        const natCat = toGeneralCategory(player.naturalCategory || player.category || 'MF');
+        return {
+            playerId: player.playerId,
+            playerName: player.playerName,
+            kitNumber: player.kitNumber,
+            photoUrl: player.photoUrl,
+            preferredFoot: player.preferredFoot,
+            experience: player.experience,
+            playStyles: player.playStyles || player.PlayStyles || "",
+            category: natCat,
+            naturalCategory: natCat,
+            designatedSide: side,
+            substituteReason: reason
+        };
+    }
+
+    // =========================================================================
+    // FREE-DRAG POSITION CLASSIFIER & AUTO-FORMATION DETECTOR
+    // =========================================================================
+    function classifyPositionFromCoords(xPercent, yPercent, sideSlots, excludePlayerId) {
+        const x = Math.max(10, Math.min(90, xPercent));
+        const y = Math.max(12, Math.min(90, yPercent));
+        const others = (sideSlots || []).filter(s => s.playerId !== excludePlayerId);
+        const usedCodes = new Set(others.map(s => s.slotCode));
+
+        let category = 'MF';
+        let slotName = 'Tiền vệ';
+        let candidates = ['CM', 'MF_C', 'LCM', 'RCM'];
+
+        if (y >= 79) {
+            // Chỉ gán GK nếu chưa có thủ môn ở sát khung thành hoặc chính là vị trí thủ môn
+            const hasOtherGk = others.some(s => s.category === 'GK' || s.slotCode === 'GK');
+            if (!hasOtherGk || y >= 84) {
+                category = 'GK';
+                slotName = 'Thủ môn';
+                candidates = ['GK', 'CB', 'DF_C'];
+            } else {
+                category = 'DF';
+                slotName = 'Trung vệ thòng';
+                candidates = x < 42 ? ['CB_L', 'LB', 'DF_L'] : x > 58 ? ['CB_R', 'RB', 'DF_R'] : ['CB', 'DF_C', 'CB_C'];
+            }
+        } else if (y >= 58) {
+            category = 'DF';
+            if (x < 26) { slotName = 'Hậu vệ trái'; candidates = ['LB', 'DF_L', 'CB_L', 'LWB']; }
+            else if (x > 74) { slotName = 'Hậu vệ phải'; candidates = ['RB', 'DF_R', 'CB_R', 'RWB']; }
+            else if (x < 44) { slotName = 'Trung vệ trái'; candidates = ['CB_L', 'LCB', 'CB', 'DF_L']; }
+            else if (x > 56) { slotName = 'Trung vệ phải'; candidates = ['CB_R', 'RCB', 'CB', 'DF_R']; }
+            else { slotName = 'Trung vệ giữa'; candidates = ['CB', 'DF_C', 'CB_C', 'CB_L', 'CB_R']; }
+        } else if (y >= 31) {
+            category = 'MF';
+            if (y >= 49) {
+                if (x < 40) { slotName = 'Tiền vệ trụ trái'; candidates = ['LDM', 'CDM', 'CM_L', 'MF_L']; }
+                else if (x > 60) { slotName = 'Tiền vệ trụ phải'; candidates = ['RDM', 'CDM', 'CM_R', 'MF_R']; }
+                else { slotName = 'Tiền vệ mỏ neo'; candidates = ['CDM', 'DM', 'CM', 'MF_C']; }
+            } else if (y <= 38) {
+                if (x < 34) { slotName = 'Hộ công trái'; candidates = ['LAM', 'LM', 'CAM', 'MF_L']; }
+                else if (x > 66) { slotName = 'Hộ công phải'; candidates = ['RAM', 'RM', 'CAM', 'MF_R']; }
+                else { slotName = 'Hộ công trung tâm'; candidates = ['CAM', 'AM', 'CM', 'MF_C']; }
+            } else {
+                if (x < 25) { slotName = 'Tiền vệ cánh trái'; candidates = ['LM', 'MF_L', 'LWB', 'LCM']; }
+                else if (x > 75) { slotName = 'Tiền vệ cánh phải'; candidates = ['RM', 'MF_R', 'RWB', 'RCM']; }
+                else if (x < 44) { slotName = 'Tiền vệ lệch trái'; candidates = ['LCM', 'CM_L', 'MF_L', 'CM']; }
+                else if (x > 56) { slotName = 'Tiền vệ lệch phải'; candidates = ['RCM', 'CM_R', 'MF_R', 'CM']; }
+                else { slotName = 'Tiền vệ trung tâm'; candidates = ['CM', 'MF_C', 'LCM', 'RCM']; }
+            }
+        } else {
+            category = 'FW';
+            if (x < 30) { slotName = 'Tiền đạo cánh trái'; candidates = ['LW', 'FW_L', 'ST_L', 'FW']; }
+            else if (x > 70) { slotName = 'Tiền đạo cánh phải'; candidates = ['RW', 'FW_R', 'ST_R', 'FW']; }
+            else if (x < 45) { slotName = 'Tiền đạo trái'; candidates = ['ST_L', 'FW_L', 'ST', 'CF']; }
+            else if (x > 55) { slotName = 'Tiền đạo phải'; candidates = ['ST_R', 'FW_R', 'ST', 'CF']; }
+            else { slotName = 'Tiền đạo cắm'; candidates = ['ST', 'FW', 'CF', 'ST_L', 'ST_R']; }
+        }
+
+        let slotCode = candidates.find(c => !usedCodes.has(c));
+        if (!slotCode) {
+            let n = 2;
+            while (usedCodes.has(`${candidates[0]}_${n}`)) n++;
+            slotCode = `${candidates[0]}_${n}`;
+        }
+
+        return { slotCode, slotName, category, xPercent: Math.round(x * 10) / 10, yPercent: Math.round(y * 10) / 10 };
+    }
+
+    function detectFormationFromSlots(slotsList) {
+        if (!slotsList || slotsList.length === 0) return '';
+
+        // Loại bỏ tối đa 1 thủ môn (ưu tiên người có category GK hoặc đứng thấp nhất ở y >= 79)
+        let gkIndex = slotsList.findIndex(s => s.category === 'GK' || s.slotCode === 'GK');
+        if (gkIndex === -1 && slotsList.length >= 4) {
+            let maxY = -1;
+            slotsList.forEach((s, i) => {
+                const sy = s.yPercent ?? 50;
+                if (sy >= 79 && sy > maxY) { maxY = sy; gkIndex = i; }
+            });
+        }
+
+        const outfield = slotsList.filter((_, i) => i !== gkIndex);
+        if (outfield.length === 0) return '';
+
+        const df = outfield.filter(s => (s.yPercent ?? 50) >= 58);
+        const mf = outfield.filter(s => (s.yPercent ?? 50) >= 31 && (s.yPercent ?? 50) < 58);
+        const fw = outfield.filter(s => (s.yPercent ?? 50) < 31);
+
+        // Nếu tuyến tiền vệ tách rõ 2 tầng (DM >= 49 và AM <= 39, không có cầu thủ ở khoảng giữa) -> sơ đồ 4 tuyến (VD: 2-1-2-1, 4-2-3-1)
+        const parts = [];
+        if (df.length > 0) parts.push(df.length);
+
+        if (mf.length >= 3) {
+            const dm = mf.filter(s => (s.yPercent ?? 50) >= 49);
+            const am = mf.filter(s => (s.yPercent ?? 50) <= 39);
+            const mid = mf.filter(s => (s.yPercent ?? 50) > 39 && (s.yPercent ?? 50) < 49);
+            if (dm.length > 0 && am.length > 0 && mid.length === 0) {
+                parts.push(dm.length);
+                parts.push(am.length);
+            } else {
+                parts.push(mf.length);
+            }
+        } else if (mf.length > 0) {
+            parts.push(mf.length);
+        }
+
+        if (fw.length > 0) parts.push(fw.length);
+        return parts.join('-');
+    }
+
+    function updateFormationBadge(elId, label, animate) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const span = el.querySelector('span');
+        const nextText = label || '--';
+        const changed = span && span.innerText !== nextText;
+        if (span) span.innerText = nextText;
+        if (animate && changed) {
+            el.classList.remove('updated-pop');
+            void el.offsetWidth;
+            el.classList.add('updated-pop');
+            setTimeout(() => el.classList.remove('updated-pop'), 350);
+        }
+    }
+
+    function syncAutoDetectedFormations(changedSide, animate = true) {
+        const formA = detectFormationFromSlots(sideASlots);
+        const formB = detectFormationFromSlots(sideBSlots);
+
+        if (isInternalMatch) {
+            updateFormationBadge('formationBadgeA', formA, animate && (!changedSide || changedSide === 'A'));
+            updateFormationBadge('formationBadgeB', formB, animate && (!changedSide || changedSide === 'B'));
+        } else {
+            const primaryForm = myTeamSide === 'B' ? formB : formA;
+            updateFormationBadge('formationBadgeSingle', primaryForm, animate);
+        }
+
+        // Đồng bộ ô chọn sơ đồ chiến thuật dựa theo sân đang chỉnh
+        const activeLabel = changedSide === 'B' ? (formB || formA) : (isInternalMatch ? (formA || formB) : (myTeamSide === 'B' ? formB : formA));
+        if (!activeLabel) return;
+
+        const selectEl = document.getElementById('tacticalFormationSelect');
+        if (!selectEl) return;
+
+        const matchingTemplates = formationTemplates.filter(f => (f.pitchType || f.PitchType) === selectedPitchFormat);
+        const matchedPreset = matchingTemplates.find(f => {
+            const name = (f.name || f.Name || '').trim();
+            return name.startsWith(activeLabel + ' ') || name === activeLabel;
+        });
+
+        // Xóa option tùy chỉnh cũ (nếu có)
+        Array.from(selectEl.options).forEach(opt => {
+            if (opt.dataset.custom === 'true') opt.remove();
+        });
+
+        if (matchedPreset) {
+            const code = matchedPreset.code || matchedPreset.Code;
+            activeFormationCode = code;
+            selectEl.value = code;
+        } else {
+            const pitchNum = selectedPitchFormat.includes('5') ? '5' : selectedPitchFormat.includes('11') ? '11' : '7';
+            const customCode = `${pitchNum}_${activeLabel.replace(/-/g, '')}`;
+            activeFormationCode = customCode;
+            const customOpt = document.createElement('option');
+            customOpt.value = customCode;
+            customOpt.dataset.custom = 'true';
+            customOpt.text = `${activeLabel} (Tự đổi theo kéo thả · ${pitchNum} người/bên)`;
+            selectEl.appendChild(customOpt);
+            selectEl.value = customCode;
+        }
+    }
+
+    function toggleExpandedPitches() {
+        const wrapper = document.getElementById('dualPitchesWrapper');
+        const btn = document.getElementById('btnTogglePitchLayout');
+        if (!wrapper) return;
+        const expanded = wrapper.classList.toggle('expanded-pitches');
+        if (btn) {
+            btn.innerHTML = expanded
+                ? '<i data-lucide="minimize-2" class="me-1" aria-hidden="true"></i> Xếp song song 2 đội hình'
+                : '<i data-lucide="maximize-2" class="me-1" aria-hidden="true"></i> Phóng to từng sơ đồ (1 cột)';
+        }
+    }
+
+    // =========================================================================
+    // RENDER TACTICAL PITCHES (HỖ TRỢ ĐỒNG THỜI 2 SA BÀN ĐỘI A & ĐỘI B HOẶC 1 SA BÀN)
+    // =========================================================================
+    function renderAllTacticalPitches() {
+        const is11 = String(selectedPitchFormat || '').includes('11');
+        document.querySelectorAll('.smart-pitch-container').forEach(p => {
+            p.classList.toggle('pitch-format-11', is11);
+        });
+        if (isInternalMatch) {
+            renderPitchToField('pitchSlotsFieldA', sideASlots, 'A');
+            renderPitchToField('pitchSlotsFieldB', sideBSlots, 'B');
+        } else {
+            const singleField = document.getElementById('pitchSlotsFieldSingle');
+            if (singleField) {
+                const currentSlots = myTeamSide === 'B' ? sideBSlots : sideASlots;
+                renderPitchToField('pitchSlotsFieldSingle', currentSlots, myTeamSide);
+            }
+        }
+        syncAutoDetectedFormations(null, false);
+    }
+
+    function renderPitchToField(containerId, slotsList, side) {
+        const fieldEl = document.getElementById(containerId);
+        if (!fieldEl) return;
+        fieldEl.innerHTML = '';
+
+        const formationSlots = getNormalizedFormationSlots();
+
+        // 1. Render tất cả cầu thủ đang đá chính theo đúng tọa độ (xPercent, yPercent) của từng người
+        slotsList.forEach((assignment, idx) => {
+            if (assignment.xPercent == null || assignment.yPercent == null) {
+                const matched = formationSlots.find(s => s.slotCode === assignment.slotCode) || formationSlots[idx % Math.max(1, formationSlots.length)];
+                assignment.xPercent = matched ? matched.xPercent : 50;
+                assignment.yPercent = matched ? matched.yPercent : 50;
+            }
+
+            const anchorEl = document.createElement('div');
+            anchorEl.className = 'tactical-slot-anchor';
+            anchorEl.style.left = `${assignment.xPercent}%`;
+            anchorEl.style.top = `${assignment.yPercent}%`;
+            anchorEl.dataset.slotCode = assignment.slotCode || '';
+            anchorEl.dataset.slotCategory = assignment.category || 'MF';
+            anchorEl.dataset.playerId = assignment.playerId;
+            anchorEl.dataset.side = side;
+
+            const cardEl = createPlayerCardElement(assignment, side, false);
+            anchorEl.appendChild(cardEl);
+
+            if (isManagerRole) {
+                anchorEl.ondragover = (e) => onPlayerAnchorDragOver(e, anchorEl, side);
+                anchorEl.ondragleave = () => anchorEl.classList.remove('drag-hover');
+                anchorEl.ondrop = (e) => onPlayerAnchorDrop(e, assignment, side);
+            }
+
+            fieldEl.appendChild(anchorEl);
+        });
+
+        // 2. Nếu số cầu thủ đá chính ít hơn số người/bên của thể thức sân, hiển thị thêm ô trống gợi ý
+        const targetCount = formationSlots.length;
+        if (slotsList.length < targetCount) {
+            const missingCount = targetCount - slotsList.length;
+            let added = 0;
+            formationSlots.forEach(s => {
+                if (added >= missingCount) return;
+                // Tránh đặt ô trống chồng lên cầu thủ đã có gần đó
+                const occupiedNearby = slotsList.some(p =>
+                    p.slotCode === s.slotCode ||
+                    (Math.abs((p.xPercent ?? 50) - s.xPercent) < 12 && Math.abs((p.yPercent ?? 50) - s.yPercent) < 12)
+                );
+                if (occupiedNearby) return;
+                added++;
+
+                const anchorEl = document.createElement('div');
+                anchorEl.className = 'tactical-slot-anchor';
+                anchorEl.style.left = `${s.xPercent}%`;
+                anchorEl.style.top = `${s.yPercent}%`;
+                anchorEl.dataset.slotCode = s.slotCode;
+                anchorEl.dataset.slotCategory = s.category;
+                anchorEl.dataset.side = side;
+
+                const emptyEl = document.createElement('div');
+                emptyEl.className = 'ab-slot-empty';
+                emptyEl.innerHTML = `
+                    <span class="badge ab-pos-${s.category} mb-1" style="font-size: 0.62rem;">${s.slotCode}</span>
+                    <span style="font-size: 0.58rem;">Trống</span>
+                `;
+                if (isManagerRole) {
+                    emptyEl.onclick = () => onEmptySlotClicked(s.slotCode, side, s.xPercent, s.yPercent);
+                    anchorEl.ondragover = (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        anchorEl.classList.add('drag-hover');
+                    };
+                    anchorEl.ondragleave = () => anchorEl.classList.remove('drag-hover');
+                    anchorEl.ondrop = (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        anchorEl.classList.remove('drag-hover');
+                        if (!draggedTokenData) return;
+                        movePlayerToCoords(draggedTokenData, side, s.xPercent, s.yPercent);
+                        endDragVisualState();
+                        draggedTokenData = null;
+                    };
+                }
+                anchorEl.appendChild(emptyEl);
+                fieldEl.appendChild(anchorEl);
+            });
+        }
+    }
+
+    // Create an Xball Premium Player Card DOM element with Xball Pro Shield & Side-attached PlayStyle Diamonds
+    function createPlayerCardElement(player, side, isBench) {
+        const card = document.createElement('div');
+        const posCat = player.category || 'MF';
+        card.className = `ab-card-premium fc27-card-wrapper ${side === 'B' ? 'side-B-card' : ''} ${!isManagerRole ? 'readonly-card' : ''}`;
+        card.dataset.playerId = player.playerId;
+        card.dataset.playerName = player.playerName;
+        card.dataset.side = side;
+        card.dataset.slotCode = player.slotCode || '';
+        card.title = player.assignmentReason || player.substituteReason || player.playerName;
+
+        if (isManagerRole) {
+            card.draggable = true;
+            card.ondragstart = (e) => onCardDragStart(e, player, side, isBench);
+            card.ondragend = () => {
+                card.classList.remove('opacity-50');
+                endDragVisualState();
+            };
+            card.ontouchstart = (e) => onCardTouchStart(e, card, player, side, isBench);
+            card.onclick = () => {
+                if (suppressNextCardClick) {
+                    suppressNextCardClick = false;
+                    return;
+                }
+                onCardClickedForSwap(player, side, isBench);
+            };
+            card.tabIndex = 0;
+            card.onkeydown = (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onCardClickedForSwap(player, side, isBench);
+                } else if (e.key === 'Escape') {
+                    cancelSwapSelection();
+                }
+            };
+        }
+
+        if (selectedSwapSource && selectedSwapSource.playerId === player.playerId) {
+            card.classList.add('selected-for-swap');
+        }
+
+        const initials = getInitials(player.playerName);
+        const shortName = getShortName(player.playerName);
+        const footIcon = player.preferredFoot === 'Trái' ? 'Chân T' : player.preferredFoot === 'Hai chân' ? '2 Chân' : 'Chân P';
+        const ovr = player.ovr || getPlayerSkillScore(player) || 75;
+
+        // Render up to 4 PlayStyle diamond badges stacked vertically along side edge
+        let psBadgesHtml = '';
+        const rawPS = getPlayerPlayStyles(player);
+        if (rawPS && typeof fc27SvgMap !== 'undefined') {
+            const tokens = rawPS.split(',').map(t => t.trim()).filter(Boolean).slice(0, 4);
+            if (tokens.length > 0) {
+                psBadgesHtml = '<div class="fc27-pitch-card-playstyles" aria-label="PlayStyles">';
+                tokens.forEach(t => {
+                    const isPlus = t.endsWith('+');
+                    const code = t.replace('+', '').toUpperCase();
+                    const iconPath = fc27SvgMap[code];
+                    const meta = typeof fc27CatalogMap !== 'undefined' ? fc27CatalogMap[code] : null;
+                    const nameVi = meta ? (meta.nameVi || meta.NameVi || code) : code;
+                    const nameEn = meta ? (meta.nameEn || meta.NameEn || '') : '';
+                    const cat = meta ? (meta.category || meta.Category || '') : '';
+                    const desc = meta ? (meta.descriptionVi || meta.DescriptionVi || '') : '';
+                    const plusDesc = meta ? (meta.plusDescriptionVi || meta.PlusDescriptionVi || '') : '';
+                    const source = meta ? (meta.sourceGames || meta.SourceGames || 'Xball Pro System') : 'Xball Pro System';
+                    const fullTitle = `${nameVi}${nameEn ? ' (' + nameEn + ')' : ''}${isPlus ? ' · PlayStyle+' : ''}`;
+                    if (iconPath) {
+                        psBadgesHtml += `
+                            <div class="fc27-ps-item"
+                                 data-ps-code="${escapeHtml(code)}"
+                                 data-ps-name-vi="${escapeHtml(nameVi)}"
+                                 data-ps-name-en="${escapeHtml(nameEn)}"
+                                 data-ps-cat="${escapeHtml(cat)}"
+                                 data-ps-desc="${escapeHtml(desc)}"
+                                 data-ps-plus-desc="${escapeHtml(plusDesc)}"
+                                 data-ps-source="${escapeHtml(source)}"
+                                 data-ps-plus="${isPlus ? '1' : '0'}"
+                                 title="${escapeHtml(fullTitle)}">
+                                <span class="fc27-ps-diamond ${isPlus ? 'fc27-ps-gold' : 'fc27-ps-cyan'}">
+                                    <svg viewBox="0 0 24 24" class="fc27-ps-icon" aria-hidden="true"><path d="${iconPath}" fill="currentColor"/></svg>
+                                </span>
+                                <div class="fc27-ps-hover-tooltip">${escapeHtml(fullTitle)}</div>
+                            </div>
+                        `;
+                    }
+                });
+                psBadgesHtml += '</div>';
+            }
+        }
+
+        card.innerHTML = `
+            ${psBadgesHtml}
+            <div class="fc27-shield-card ${side === 'B' ? 'side-B-card' : ''}">
+                <div class="fc27-shield-top">
+                    <span class="fc27-shield-ovr">${ovr}</span>
+                    <span class="fc27-shield-pos fc27-pos-${posCat}">${player.slotCode || posCat}</span>
+                </div>
+                <div class="fc27-shield-avatar">
+                    ${player.photoUrl ? `<img src="${escapeHtml(player.photoUrl)}" alt="${escapeHtml(player.playerName)}" />` : `<span class="fc27-shield-fallback">${initials}</span>`}
+                </div>
+                <div class="fc27-shield-name">${escapeHtml(shortName)}</div>
+                <div class="fc27-shield-submeta">
+                    <span>#${player.kitNumber || '-'}</span>
+                    <span>${footIcon}</span>
+                </div>
+            </div>
+        `;
+
+        return card;
+    }
+
+    // Render Bench / Substitutes Tray
+    function renderBenchTray() {
+        const benchEl = document.getElementById('benchListField');
+        if (!benchEl) return;
+        benchEl.innerHTML = '';
+        document.getElementById('benchTotalCount').innerText = benchPlayers.length;
+
+        if (benchPlayers.length === 0) {
+            benchEl.innerHTML = `<span class="text-white-50 small fst-italic">Tất cả cầu thủ đang đá chính (Chưa có dự bị)</span>`;
+            return;
+        }
+
+        benchPlayers.forEach(p => {
+            const wrap = document.createElement('div');
+            wrap.className = 'smart-bench-item';
+            const cardEl = createPlayerCardElement(p, p.designatedSide || 'A', true);
+            wrap.appendChild(cardEl);
+            benchEl.appendChild(wrap);
+        });
+    }
+
+    // =========================================================================
+    // TAP-TO-SWAP & INTERACTIVE DRAG-AND-DROP (GIỮA 2 SA BÀN VÀ DỰ BỊ)
+    // =========================================================================
+    function onCardClickedForSwap(player, side, isBench) {
+        if (!isManagerRole) return;
+
+        if (!selectedSwapSource) {
+            selectedSwapSource = {
+                playerId: player.playerId,
+                playerName: player.playerName,
+                side: side,
+                slotCode: player.slotCode,
+                isBench: isBench
+            };
+            document.getElementById('swapPlayerName').innerText = player.playerName;
+            document.getElementById('swapPlayerSide').innerText = isBench ? 'Dự bị' : (side === 'A' ? 'Đội A' : 'Đội B');
+            const alertEl = document.getElementById('swapAlertBanner');
+            alertEl.classList.remove('d-none');
+            alertEl.classList.add('d-flex');
+            renderAllTacticalPitches();
+            renderBenchTray();
+        } else {
+            if (selectedSwapSource.playerId === player.playerId) {
+                cancelSwapSelection();
+                return;
+            }
+
+            executeSwap(selectedSwapSource, {
+                playerId: player.playerId,
+                playerName: player.playerName,
+                side: side,
+                slotCode: player.slotCode,
+                isBench: isBench
+            });
+
+            cancelSwapSelection();
+        }
+    }
+
+    function onEmptySlotClicked(targetSlotCode, targetSide, targetX, targetY) {
+        if (!isManagerRole || !selectedSwapSource) return;
+        if (targetX != null && targetY != null) {
+            movePlayerToCoords(selectedSwapSource, targetSide, targetX, targetY);
+        } else {
+            movePlayerToSlot(selectedSwapSource, targetSlotCode, targetSide);
+        }
+        cancelSwapSelection();
+    }
+
+    function cancelSwapSelection() {
+        selectedSwapSource = null;
+        const alertEl = document.getElementById('swapAlertBanner');
+        if (alertEl) {
+            alertEl.classList.add('d-none');
+            alertEl.classList.remove('d-flex');
+        }
+        renderAllTacticalPitches();
+        renderBenchTray();
+    }
+
+    function executeSwap(source, target) {
+        // Cả 2 cùng trên sân (có thể cùng Đội A, cùng Đội B hoặc 1 người Đội A, 1 người Đội B)
+        if (!source.isBench && !target.isBench) {
+            const listSource = source.side === 'A' ? sideASlots : sideBSlots;
+            const listTarget = target.side === 'A' ? sideASlots : sideBSlots;
+
+            const p1 = listSource.find(s => s.playerId === source.playerId);
+            const p2 = listTarget.find(s => s.playerId === target.playerId);
+
+            if (p1 && p2) {
+                const tempSlot = p1.slotCode;
+                const tempName = p1.slotName;
+                const tempCat = p1.category;
+                const tempX = p1.xPercent;
+                const tempY = p1.yPercent;
+
+                p1.slotCode = p2.slotCode;
+                p1.slotName = p2.slotName;
+                p1.category = p2.category;
+                p1.xPercent = p2.xPercent;
+                p1.yPercent = p2.yPercent;
+                p1.isPrimaryPosition = toGeneralCategory(p1.naturalCategory || p1.category) === p1.category;
+
+                p2.slotCode = tempSlot;
+                p2.slotName = tempName;
+                p2.category = tempCat;
+                p2.xPercent = tempX;
+                p2.yPercent = tempY;
+                p2.isPrimaryPosition = toGeneralCategory(p2.naturalCategory || p2.category) === p2.category;
+
+                if (source.side !== target.side) {
+                    listSource.splice(listSource.indexOf(p1), 1);
+                    listTarget.splice(listTarget.indexOf(p2), 1);
+                    listTarget.push(p1);
+                    listSource.push(p2);
+                }
+            }
+        }
+        // Source sân, Target dự bị
+        else if (!source.isBench && target.isBench) {
+            const listPitch = source.side === 'A' ? sideASlots : sideBSlots;
+            const starter = listPitch.find(s => s.playerId === source.playerId);
+            const sub = benchPlayers.find(b => b.playerId === target.playerId);
+
+            if (starter && sub) {
+                const slotCode = starter.slotCode;
+                const slotName = starter.slotName;
+                const slotCat = starter.category;
+                const xPct = starter.xPercent;
+                const yPct = starter.yPercent;
+                listPitch.splice(listPitch.indexOf(starter), 1);
+                benchPlayers.splice(benchPlayers.indexOf(sub), 1);
+
+                sub.slotCode = slotCode;
+                sub.slotName = slotName;
+                sub.category = slotCat;
+                sub.xPercent = xPct;
+                sub.yPercent = yPct;
+                sub.isPrimaryPosition = toGeneralCategory(sub.naturalCategory || sub.category) === slotCat;
+                sub.assignmentReason = 'Thay từ dự bị';
+
+                starter.slotCode = null;
+                starter.designatedSide = source.side;
+                starter.substituteReason = 'Đưa về dự bị';
+
+                listPitch.push(sub);
+                benchPlayers.push(starter);
+            }
+        }
+        // Source dự bị, Target sân
+        else if (source.isBench && !target.isBench) {
+            executeSwap(target, source);
+            return;
+        }
+
+        renderAllTacticalPitches();
+        renderBenchTray();
+        updateTacticalStats();
+        syncAutoDetectedFormations(target.side || source.side, true);
+        markLineupDirty();
+    }
+
+    function movePlayerToSlot(source, targetSlotCode, targetSide) {
+        const preset = getNormalizedFormationSlots().find(s => s.slotCode === targetSlotCode);
+        const xPct = preset ? preset.xPercent : 50;
+        const yPct = preset ? preset.yPercent : 50;
+        movePlayerToCoords(source, targetSide, xPct, yPct);
+    }
+
+    // Di chuyển cầu thủ tự do tới tọa độ (xPercent, yPercent) bất kỳ trên sân và tự động cập nhật sơ đồ
+    function movePlayerToCoords(source, targetSide, xPercent, yPercent) {
+        if (!source) return;
+        const targetList = targetSide === 'A' ? sideASlots : sideBSlots;
+        const maxPerSide = getNormalizedFormationSlots().length || 7;
+        const clampedX = Math.max(11, Math.min(89, xPercent));
+        const clampedY = Math.max(12, Math.min(90, yPercent));
+
+        // 1. Kiểm tra xem điểm thả có đè trực tiếp lên một cầu thủ khác trên sân đích không -> Hoán đổi (Swap)
+        const overlapTarget = targetList.find(p =>
+            p.playerId !== source.playerId &&
+            Math.abs((p.xPercent ?? 50) - clampedX) < 8.5 &&
+            Math.abs((p.yPercent ?? 50) - clampedY) < 9.5
+        );
+        if (overlapTarget) {
+            executeSwap(source, {
+                playerId: overlapTarget.playerId,
+                playerName: overlapTarget.playerName,
+                side: targetSide,
+                slotCode: overlapTarget.slotCode,
+                isBench: false
+            });
+            return;
+        }
+
+        // 2. Kéo tự do trong CÙNG MỘT SÂN (đổi vị trí & tự động đổi sơ đồ!)
+        if (!source.isBench && source.side === targetSide) {
+            const p = targetList.find(s => s.playerId === source.playerId);
+            if (!p) return;
+
+            const classified = classifyPositionFromCoords(clampedX, clampedY, targetList, p.playerId);
+            p.xPercent = classified.xPercent;
+            p.yPercent = classified.yPercent;
+            p.slotCode = classified.slotCode;
+            p.slotName = classified.slotName;
+            p.category = classified.category;
+            p.isPrimaryPosition = toGeneralCategory(p.naturalCategory || p.category) === classified.category;
+            p.assignmentReason = `Kéo thả · ${classified.slotCode}`;
+        }
+        // 3. Kéo từ SÂN BÊN KIA sang sân đích
+        else if (!source.isBench && source.side !== targetSide) {
+            const sourceList = source.side === 'A' ? sideASlots : sideBSlots;
+            const p = sourceList.find(s => s.playerId === source.playerId);
+            if (!p) return;
+
+            if (targetList.length >= maxPerSide) {
+                // Sân đích đã đủ người -> hoán đổi với cầu thủ gần điểm thả nhất trên sân đích, đặt p đúng điểm thả
+                let nearest = null;
+                let bestDist = Infinity;
+                targetList.forEach(cand => {
+                    const d = Math.hypot((cand.xPercent ?? 50) - clampedX, (cand.yPercent ?? 50) - clampedY);
+                    if (d < bestDist) { bestDist = d; nearest = cand; }
+                });
+                if (nearest) {
+                    const oldSrcX = p.xPercent, oldSrcY = p.yPercent, oldSrcCode = p.slotCode, oldSrcName = p.slotName, oldSrcCat = p.category;
+                    sourceList.splice(sourceList.indexOf(p), 1);
+                    targetList.splice(targetList.indexOf(nearest), 1);
+
+                    const classified = classifyPositionFromCoords(clampedX, clampedY, targetList, p.playerId);
+                    p.xPercent = classified.xPercent;
+                    p.yPercent = classified.yPercent;
+                    p.slotCode = classified.slotCode;
+                    p.slotName = classified.slotName;
+                    p.category = classified.category;
+                    p.isPrimaryPosition = toGeneralCategory(p.naturalCategory || p.category) === classified.category;
+                    p.assignmentReason = `Kéo sang ${targetSide === 'A' ? 'Đội A' : 'Đội B'}`;
+
+                    nearest.xPercent = oldSrcX;
+                    nearest.yPercent = oldSrcY;
+                    nearest.slotCode = oldSrcCode;
+                    nearest.slotName = oldSrcName;
+                    nearest.category = oldSrcCat;
+                    nearest.isPrimaryPosition = toGeneralCategory(nearest.naturalCategory || nearest.category) === oldSrcCat;
+
+                    targetList.push(p);
+                    sourceList.push(nearest);
+                }
+            } else {
+                sourceList.splice(sourceList.indexOf(p), 1);
+                const classified = classifyPositionFromCoords(clampedX, clampedY, targetList, p.playerId);
+                p.xPercent = classified.xPercent;
+                p.yPercent = classified.yPercent;
+                p.slotCode = classified.slotCode;
+                p.slotName = classified.slotName;
+                p.category = classified.category;
+                p.isPrimaryPosition = toGeneralCategory(p.naturalCategory || p.category) === classified.category;
+                p.assignmentReason = `Kéo thả · ${classified.slotCode}`;
+                targetList.push(p);
+            }
+        }
+        // 4. Kéo từ BĂNG GHẾ DỰ BỊ thả lên sân
+        else if (source.isBench) {
+            const sub = benchPlayers.find(b => b.playerId === source.playerId);
+            if (!sub) return;
+
+            if (targetList.length >= maxPerSide) {
+                // Thay thế cầu thủ gần vị trí thả nhất và đưa cầu thủ đó về dự bị
+                let nearest = null;
+                let bestDist = Infinity;
+                targetList.forEach(cand => {
+                    const d = Math.hypot((cand.xPercent ?? 50) - clampedX, (cand.yPercent ?? 50) - clampedY);
+                    if (d < bestDist) { bestDist = d; nearest = cand; }
+                });
+                if (nearest) {
+                    targetList.splice(targetList.indexOf(nearest), 1);
+                    nearest.slotCode = null;
+                    nearest.designatedSide = targetSide;
+                    nearest.substituteReason = 'Đưa về dự bị';
+                    benchPlayers.push(nearest);
+                }
+            }
+
+            benchPlayers.splice(benchPlayers.indexOf(sub), 1);
+            const classified = classifyPositionFromCoords(clampedX, clampedY, targetList, sub.playerId);
+            sub.xPercent = classified.xPercent;
+            sub.yPercent = classified.yPercent;
+            sub.slotCode = classified.slotCode;
+            sub.slotName = classified.slotName;
+            sub.category = classified.category;
+            sub.naturalCategory = toGeneralCategory(sub.naturalCategory || sub.category);
+            sub.isPrimaryPosition = sub.naturalCategory === classified.category;
+            sub.assignmentReason = `Vào sân · ${classified.slotCode}`;
+            targetList.push(sub);
+        }
+
+        renderAllTacticalPitches();
+        renderBenchTray();
+        updateTacticalStats();
+        syncAutoDetectedFormations(targetSide, true);
+        markLineupDirty();
+    }
+
+    // =========================================================================
+    // HTML5 FREE DRAG-AND-DROP + MOBILE TOUCH DRAG HANDLERS
+    // =========================================================================
+    let suppressNextCardClick = false;
+
+    function getPitchElementsBySide(side) {
+        if (isInternalMatch) {
+            return {
+                pitch: document.getElementById(side === 'B' ? 'pitchB' : 'pitchA'),
+                field: document.getElementById(side === 'B' ? 'pitchSlotsFieldB' : 'pitchSlotsFieldA'),
+                cursor: document.getElementById(side === 'B' ? 'dropCursorB' : 'dropCursorA')
+            };
+        }
+        return {
+            pitch: document.getElementById('pitchSingle'),
+            field: document.getElementById('pitchSlotsFieldSingle'),
+            cursor: document.getElementById('dropCursorSingle')
+        };
+    }
+
+    function startDragVisualState() {
+        document.querySelectorAll('.smart-pitch-container').forEach(p => p.classList.add('is-dragging-pitch'));
+    }
+
+    function endDragVisualState() {
+        document.querySelectorAll('.smart-pitch-container').forEach(p => p.classList.remove('is-dragging-pitch'));
+        document.querySelectorAll('.tactical-drop-cursor').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tactical-slot-anchor.drag-hover').forEach(a => a.classList.remove('drag-hover'));
+    }
+
+    function updatePitchDropCursor(side, clientX, clientY) {
+        const { pitch, cursor } = getPitchElementsBySide(side);
+        if (!pitch || !cursor) return null;
+        const rect = pitch.getBoundingClientRect();
+        const xPct = Math.max(11, Math.min(89, ((clientX - rect.left) / rect.width) * 100));
+        const yPct = Math.max(12, Math.min(90, ((clientY - rect.top) / rect.height) * 100));
+        const sideSlots = side === 'B' ? sideBSlots : sideASlots;
+        const preview = classifyPositionFromCoords(xPct, yPct, sideSlots, draggedTokenData ? draggedTokenData.playerId : null);
+
+        cursor.style.left = `${xPct}%`;
+        cursor.style.top = `${yPct}%`;
+        cursor.innerHTML = `<span class="badge ab-pos-${preview.category}" style="font-size:0.62rem;">${preview.slotCode}</span><span>${preview.category}</span>`;
+        cursor.classList.add('active');
+        return { xPct, yPct };
+    }
+
+    function bindAllPitchDropZones() {
+        if (!isManagerRole) return;
+        const targets = isInternalMatch
+            ? [{ id: 'pitchSlotsFieldA', side: 'A' }, { id: 'pitchSlotsFieldB', side: 'B' }]
+            : [{ id: 'pitchSlotsFieldSingle', side: myTeamSide }];
+
+        targets.forEach(({ id, side }) => {
+            const fieldEl = document.getElementById(id);
+            if (!fieldEl) return;
+
+            fieldEl.ondragover = (e) => {
+                e.preventDefault();
+                if (!draggedTokenData) return;
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                updatePitchDropCursor(side, e.clientX, e.clientY);
+            };
+            fieldEl.ondragleave = (e) => {
+                if (!fieldEl.contains(e.relatedTarget)) {
+                    const { cursor } = getPitchElementsBySide(side);
+                    if (cursor) cursor.classList.remove('active');
+                }
+            };
+            fieldEl.ondrop = (e) => {
+                e.preventDefault();
+                if (!draggedTokenData) return;
+                const { pitch } = getPitchElementsBySide(side);
+                if (pitch) {
+                    const rect = pitch.getBoundingClientRect();
+                    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+                    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+                    movePlayerToCoords(draggedTokenData, side, xPct, yPct);
+                }
+                endDragVisualState();
+                draggedTokenData = null;
+            };
+        });
+    }
+
+    function onCardDragStart(e, player, side, isBench) {
+        draggedTokenData = {
+            playerId: player.playerId,
+            playerName: player.playerName,
+            side: side,
+            slotCode: player.slotCode,
+            isBench: isBench
+        };
+        e.currentTarget.classList.add('opacity-50');
+        if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', player.playerId);
+        }
+        startDragVisualState();
+    }
+
+    function onPlayerAnchorDragOver(e, anchorEl, side) {
+        e.preventDefault();
+        if (!draggedTokenData) return;
+        // Nếu đang kéo qua chính thẻ của mình -> cho phép thả tự do ngay gần đó
+        if (anchorEl.dataset.playerId === draggedTokenData.playerId) {
+            updatePitchDropCursor(side, e.clientX, e.clientY);
+            return;
+        }
+        e.stopPropagation();
+        anchorEl.classList.add('drag-hover');
+        const { cursor } = getPitchElementsBySide(side);
+        if (cursor) cursor.classList.remove('active');
+    }
+
+    function onPlayerAnchorDrop(e, targetPlayer, targetSide) {
+        e.preventDefault();
+        e.currentTarget.classList.remove('drag-hover');
+        if (!draggedTokenData) return;
+
+        // Nếu thả ngay trên vùng thẻ cũ của chính mình -> cập nhật tọa độ mới theo điểm con trỏ
+        if (draggedTokenData.playerId === targetPlayer.playerId) {
+            const { pitch } = getPitchElementsBySide(targetSide);
+            if (pitch) {
+                const rect = pitch.getBoundingClientRect();
+                const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+                const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+                movePlayerToCoords(draggedTokenData, targetSide, xPct, yPct);
+            }
+            endDragVisualState();
+            draggedTokenData = null;
+            return;
+        }
+
+        e.stopPropagation();
+        executeSwap(draggedTokenData, {
+            playerId: targetPlayer.playerId,
+            playerName: targetPlayer.playerName,
+            side: targetSide,
+            slotCode: targetPlayer.slotCode,
+            isBench: false
+        });
+        endDragVisualState();
+        draggedTokenData = null;
+    }
+
+    // Mobile / Touch Free-Drag Support
+    let activeTouchDrag = null;
+
+    function onCardTouchStart(e, cardEl, player, side, isBench) {
+        if (!isManagerRole || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        activeTouchDrag = {
+            startX: t.clientX,
+            startY: t.clientY,
+            isDragging: false,
+            cardEl: cardEl,
+            ghostEl: null,
+            source: {
+                playerId: player.playerId,
+                playerName: player.playerName,
+                side: side,
+                slotCode: player.slotCode,
+                isBench: isBench
+            }
+        };
+
+        const onTouchMove = (ev) => {
+            if (!activeTouchDrag || !ev.touches || ev.touches.length !== 1) return;
+            const pt = ev.touches[0];
+            const dist = Math.hypot(pt.clientX - activeTouchDrag.startX, pt.clientY - activeTouchDrag.startY);
+            if (!activeTouchDrag.isDragging && dist > 10) {
+                activeTouchDrag.isDragging = true;
+                suppressNextCardClick = true;
+                draggedTokenData = activeTouchDrag.source;
+                activeTouchDrag.cardEl.classList.add('opacity-50');
+                const ghost = activeTouchDrag.cardEl.cloneNode(true);
+                ghost.classList.remove('opacity-50');
+                ghost.classList.add('tactical-touch-ghost');
+                ghost.style.width = `${activeTouchDrag.cardEl.offsetWidth}px`;
+                document.body.appendChild(ghost);
+                activeTouchDrag.ghostEl = ghost;
+                startDragVisualState();
+            }
+            if (activeTouchDrag.isDragging) {
+                ev.preventDefault();
+                if (activeTouchDrag.ghostEl) {
+                    activeTouchDrag.ghostEl.style.left = `${pt.clientX}px`;
+                    activeTouchDrag.ghostEl.style.top = `${pt.clientY}px`;
+                }
+                const hitSide = findPitchSideAtPoint(pt.clientX, pt.clientY);
+                document.querySelectorAll('.tactical-drop-cursor').forEach(c => c.classList.remove('active'));
+                if (hitSide) {
+                    updatePitchDropCursor(hitSide, pt.clientX, pt.clientY);
+                }
+            }
+        };
+
+        const onTouchEnd = (ev) => {
+            document.removeEventListener('touchmove', onTouchMove);
+            document.removeEventListener('touchend', onTouchEnd);
+            document.removeEventListener('touchcancel', onTouchEnd);
+            if (!activeTouchDrag) return;
+            const state = activeTouchDrag;
+            activeTouchDrag = null;
+
+            if (state.ghostEl) state.ghostEl.remove();
+            state.cardEl.classList.remove('opacity-50');
+
+            if (state.isDragging && ev.changedTouches && ev.changedTouches.length > 0) {
+                const pt = ev.changedTouches[0];
+                const hitSide = findPitchSideAtPoint(pt.clientX, pt.clientY);
+                const benchEl = document.getElementById('benchListField');
+                const benchRect = benchEl ? benchEl.getBoundingClientRect() : null;
+                const overBench = benchRect && pt.clientX >= benchRect.left && pt.clientX <= benchRect.right && pt.clientY >= benchRect.top && pt.clientY <= benchRect.bottom;
+
+                if (hitSide) {
+                    const { pitch } = getPitchElementsBySide(hitSide);
+                    const rect = pitch.getBoundingClientRect();
+                    const xPct = ((pt.clientX - rect.left) / rect.width) * 100;
+                    const yPct = ((pt.clientY - rect.top) / rect.height) * 100;
+                    movePlayerToCoords(state.source, hitSide, xPct, yPct);
+                } else if (overBench && !state.source.isBench) {
+                    draggedTokenData = state.source;
+                    onBenchDrop({ preventDefault: () => {} });
+                }
+            }
+            endDragVisualState();
+            draggedTokenData = null;
+        };
+
+        document.addEventListener('touchmove', onTouchMove, { passive: false });
+        document.addEventListener('touchend', onTouchEnd);
+        document.addEventListener('touchcancel', onTouchEnd);
+    }
+
+    function findPitchSideAtPoint(clientX, clientY) {
+        const pitches = isInternalMatch
+            ? [{ el: document.getElementById('pitchA'), side: 'A' }, { el: document.getElementById('pitchB'), side: 'B' }]
+            : [{ el: document.getElementById('pitchSingle'), side: myTeamSide }];
+        for (const item of pitches) {
+            if (!item.el) continue;
+            const r = item.el.getBoundingClientRect();
+            if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+                return item.side;
+            }
+        }
+        return null;
+    }
+
+    function onBenchDragOver(e) {
+        e.preventDefault();
+    }
+
+    function onBenchDrop(e) {
+        e.preventDefault();
+        if (!draggedTokenData || draggedTokenData.isBench) return;
+
+        const listPitch = draggedTokenData.side === 'A' ? sideASlots : sideBSlots;
+        const starter = listPitch.find(s => s.playerId === draggedTokenData.playerId);
+        if (starter) {
+            listPitch.splice(listPitch.indexOf(starter), 1);
+            starter.slotCode = null;
+            starter.designatedSide = draggedTokenData.side;
+            benchPlayers.push(starter);
+            renderAllTacticalPitches();
+            renderBenchTray();
+            updateTacticalStats();
+            syncAutoDetectedFormations(draggedTokenData.side, true);
+            markLineupDirty();
+        }
+        endDragVisualState();
+        draggedTokenData = null;
+    }
+
+    // =========================================================================
+    // SAVE ACTIONS & STATS
+    // =========================================================================
+    function getNeededPlayersPerSide() {
+        if (activePitchFormat && activePitchFormat.includes('5')) return 5;
+        if (activePitchFormat && activePitchFormat.includes('11')) return 11;
+        return 7;
+    }
+
+    function saveLineupToServer(isDraft = false) {
+        if (!isManagerRole) return;
+
+        const btnDraft = document.getElementById('btnSaveDraftLineup');
+        const btnFinalize = document.getElementById('btnFinalizeLineup');
+        const activeBtn = isDraft ? btnDraft : btnFinalize;
+        const defaultDraftHtml = `<i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu nháp`;
+        const defaultFinalizeHtml = `<i data-lucide="check-circle" class="me-1" aria-hidden="true"></i> Chốt đội hình`;
+
+        if (btnDraft) btnDraft.disabled = true;
+        if (btnFinalize) btnFinalize.disabled = true;
+        if (activeBtn) {
+            activeBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> ${isDraft ? 'Đang lưu nháp...' : 'Đang chốt...'}`;
+        }
+
+        const assignments = [];
+        sideASlots.forEach(s => assignments.push({
+            playerId: s.playerId,
+            teamSide: 'A',
+            slotCode: s.slotCode,
+            xPercent: s.xPercent,
+            yPercent: s.yPercent
+        }));
+        sideBSlots.forEach(s => assignments.push({
+            playerId: s.playerId,
+            teamSide: 'B',
+            slotCode: s.slotCode,
+            xPercent: s.xPercent,
+            yPercent: s.yPercent
+        }));
+
+        const substitutes = benchPlayers.map(b => ({ playerId: b.playerId, designatedSide: b.designatedSide || 'A' }));
+
+        const requestBody = {
+            matchId: tacticalMatchId,
+            formationCode: activeFormationCode,
+            expectedRevision: currentLineupRevision,
+            allowCustomPositions: true,
+            isDraft: !!isDraft,
+            requireFullSquad: !isDraft,
+            assignments: assignments,
+            substitutes: substitutes
+        };
+
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+        fetch('/Matches/ConfirmInternalDivision', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': token
+            },
+            body: JSON.stringify(requestBody)
+        })
+        .then(res => res.json())
+        .then(res => {
+            if (btnDraft) { btnDraft.disabled = false; btnDraft.innerHTML = defaultDraftHtml; }
+            if (btnFinalize) { btnFinalize.innerHTML = defaultFinalizeHtml; }
+
+            if (res.success) {
+                currentLineupRevision = res.newRevision;
+                isLineupFinalized = !!res.isFinalized;
+                clearLineupDirty();
+                updateLineupStatusBadge();
+                updateTacticalStats();
+                alert(res.message || (isLineupFinalized ? 'Đã chốt đội hình thi đấu chính thức!' : 'Đã lưu đội hình nháp.'));
+            } else {
+                updateTacticalStats();
+                alert(res.message || 'Lỗi khi lưu đội hình.');
+            }
+        })
+        .catch(err => {
+            if (btnDraft) { btnDraft.disabled = false; btnDraft.innerHTML = defaultDraftHtml; }
+            if (btnFinalize) { btnFinalize.innerHTML = defaultFinalizeHtml; }
+            updateTacticalStats();
+            alert('Lỗi mạng khi lưu đội hình.');
+        });
+    }
+
+    // Update stats bar and team average scores
+    function updateTacticalStats() {
+        const totalStarters = sideASlots.length + (isInternalMatch ? sideBSlots.length : 0);
+        const totalSubs = benchPlayers.length;
+        const neededPerSide = getNeededPlayersPerSide();
+        const neededTotal = isInternalMatch ? neededPerSide * 2 : neededPerSide;
+        const missingCount = Math.max(0, neededTotal - totalStarters);
+        const canFinalize = isInternalMatch
+            ? (sideASlots.length === neededPerSide && sideBSlots.length === neededPerSide)
+            : (sideASlots.length === neededPerSide);
+
+        const readinessBanner = document.getElementById('lineupReadinessBanner');
+        const readinessText = document.getElementById('lineupReadinessText');
+        const btnFinalize = document.getElementById('btnFinalizeLineup');
+
+        if (readinessBanner && readinessText) {
+            if (!canFinalize) {
+                readinessBanner.className = 'alert alert-warning py-2 px-3 mb-3 small d-flex flex-wrap justify-content-between align-items-center gap-2';
+                const sideDetail = isInternalMatch
+                    ? `Đội A: ${sideASlots.length}/${neededPerSide}, Đội B: ${sideBSlots.length}/${neededPerSide}`
+                    : `${sideASlots.length}/${neededPerSide} đá chính`;
+                readinessText.innerHTML = `<i data-lucide="alert-triangle" class="me-1" aria-hidden="true"></i> <strong>Chưa đủ quân (${activePitchFormat}):</strong> ${sideDetail}${missingCount > 0 ? ` — còn thiếu <strong>${missingCount} người</strong>` : ''}. Bạn vẫn có thể bấm <strong>Lưu nháp</strong>, chưa thể Chốt đội hình.`;
+            } else if (isLineupFinalized) {
+                readinessBanner.className = 'alert alert-success py-2 px-3 mb-3 small d-flex flex-wrap justify-content-between align-items-center gap-2';
+                readinessText.innerHTML = `<i data-lucide="badge-check" class="me-1" aria-hidden="true"></i> <strong>Đã chốt đội hình (${activePitchFormat}):</strong> Đủ ${totalStarters}/${neededTotal} cầu thủ đá chính.`;
+            } else {
+                readinessBanner.className = 'alert alert-info py-2 px-3 mb-3 small d-flex flex-wrap justify-content-between align-items-center gap-2';
+                readinessText.innerHTML = `<i data-lucide="info" class="me-1" aria-hidden="true"></i> <strong>Đã đủ quân (${totalStarters}/${neededTotal} cho ${activePitchFormat}):</strong> Đội hình đang ở bản nháp — bấm <strong>Chốt đội hình</strong> để xác nhận chính thức.`;
+            }
+        }
+
+        if (btnFinalize) {
+            btnFinalize.disabled = !isManagerRole || !canFinalize;
+            btnFinalize.title = canFinalize
+                ? 'Chốt đội hình chính thức cho trận đấu'
+                : `Còn thiếu ${missingCount > 0 ? missingCount : 1} người để chốt đội hình ${activePitchFormat}. Hãy dùng nút Lưu nháp.`;
+        }
+
+        // Tính điểm trung bình của từng đội
+        let sumA = 0;
+        let primA = 0;
+        sideASlots.forEach(s => {
+            sumA += getPlayerSkillScore(s);
+            if (s.isPrimaryPosition) primA++;
+        });
+        const avgA = sideASlots.length > 0 ? Math.round(sumA / sideASlots.length) : 0;
+
+        let sumB = 0;
+        let primB = 0;
+        sideBSlots.forEach(s => {
+            sumB += getPlayerSkillScore(s);
+            if (s.isPrimaryPosition) primB++;
+        });
+        const avgB = sideBSlots.length > 0 ? Math.round(sumB / sideBSlots.length) : 0;
+
+        const countAEl = document.getElementById('countA');
+        const avgAEl = document.getElementById('avgScoreA');
+        if (countAEl) countAEl.innerText = `${sideASlots.length}`;
+        if (avgAEl) avgAEl.innerText = `${avgA} đ`;
+
+        const countBEl = document.getElementById('countB');
+        const avgBEl = document.getElementById('avgScoreB');
+        if (countBEl) countBEl.innerText = `${sideBSlots.length}`;
+        if (avgBEl) avgBEl.innerText = `${avgB} đ`;
+
+        document.getElementById('statStartersCount').innerText = `${totalStarters} cầu thủ`;
+        document.getElementById('statSubsCount').innerText = totalSubs;
+        const totalPrimary = primA + (isInternalMatch ? primB : 0);
+        document.getElementById('statPrimaryCount').innerText = totalStarters > 0 ? `${Math.round((totalPrimary / totalStarters) * 100)}%` : '--';
+    }
+
+    // =========================================================================
+    // MODAL PARTICIPANT SETTINGS HELPERS
+    // =========================================================================
+    function openParticipantSettingsModal() {
+        refreshModalParticipantCount();
+        const modalEl = document.getElementById('participantSettingsModal');
+        if (!modalEl) return;
+        // Hoist modal out of .arena-card backdrop-filter stacking context so it always sits above .modal-backdrop
+        if (modalEl.parentElement !== document.body) {
+            document.body.appendChild(modalEl);
+        }
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+    }
+
+    function toggleSelectAllParticipants(checked) {
+        document.querySelectorAll('.chk-participant').forEach(chk => {
+            chk.checked = checked;
+        });
+        const masterChk = document.getElementById('chkSelectAllParticipants');
+        if (masterChk) masterChk.checked = checked;
+        refreshModalParticipantCount();
+    }
+
+    function onParticipantCheckboxChanged() {
+        const all = document.querySelectorAll('.chk-participant');
+        const checked = document.querySelectorAll('.chk-participant:checked');
+        const masterChk = document.getElementById('chkSelectAllParticipants');
+        if (masterChk) masterChk.checked = (all.length > 0 && all.length === checked.length);
+        refreshModalParticipantCount();
+    }
+
+    function refreshModalParticipantCount() {
+        const parts = document.querySelectorAll('.chk-participant:checked').length;
+        const subs = document.querySelectorAll('.chk-substitute:checked').length;
+        const pEl = document.getElementById('modalTotalPart');
+        const sEl = document.getElementById('modalTotalSub');
+        if (pEl) pEl.innerText = parts;
+        if (sEl) sEl.innerText = subs;
+    }
+
+    function applyModalSettingsAndDivide(mode) {
+        const modalEl = document.getElementById('participantSettingsModal');
+        if (modalEl) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+        }
+        triggerDivision(mode || currentDivisionMode);
+    }
+
+    function getSelectedModalParticipantIds() {
+        const checked = document.querySelectorAll('.chk-participant:checked');
+        if (checked.length === 0) return null;
+        return Array.from(checked).map(c => c.value);
+    }
+
+    function getSelectedModalSubstituteIds() {
+        const checked = document.querySelectorAll('.chk-substitute:checked');
+        return Array.from(checked).map(c => c.value);
+    }
+
+    function getInitials(name) {
+        if (!name) return 'AB';
+        const parts = name.trim().split(/\s+/);
+        if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function getShortName(name) {
+        if (!name) return 'CẦU THỦ';
+        const parts = name.trim().split(/\s+/);
+        if (parts.length <= 2) return name;
+        return parts.slice(-2).join(' ');
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+</script>

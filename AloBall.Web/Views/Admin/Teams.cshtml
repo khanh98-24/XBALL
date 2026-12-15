@@ -1,0 +1,136 @@
+@using AloBall.Web.Data.Entities
+@model AloBall.Web.Models.AdminTeamsViewModel
+@{
+    ViewData["Title"] = "CLB & Gói Plus/Pro";
+}
+
+<div class="adm-page-head">
+    <div>
+        <div class="adm-eyebrow">QUẢN TRỊ CÂU LẠC BỘ</div>
+        <h1>CLB, Gói Plus/Pro &amp; Chủ quyền Đội</h1>
+        <p class="text-muted small mb-0">
+            Tổng <strong>@Model.TotalTeams</strong> CLB · <strong>@Model.PaidTeams</strong> gói trả phí đang hoạt động · <strong>@Model.BlacklistedTeams</strong> bị Blacklist.
+        </p>
+    </div>
+</div>
+
+<div class="adm-card adm-card-pad mb-4">
+    <form method="get" asp-action="Teams" class="row g-2 align-items-center">
+        <div class="col-12 col-md-5">
+            <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Tìm tên CLB, slug hoặc khu vực..." />
+        </div>
+        <div class="col-6 col-md-3">
+            <select name="planFilter" class="form-select form-select-sm">
+                <option value="ALL" selected="@(Model.PlanFilter == "ALL")">Mọi gói dịch vụ</option>
+                <option value="Paid" selected="@(Model.PlanFilter == "Paid")">Đang dùng Plus / Pro</option>
+                <option value="Free" selected="@(Model.PlanFilter == "Free")">Gói Free</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <select name="statusFilter" class="form-select form-select-sm">
+                <option value="ALL" selected="@(Model.StatusFilter == "ALL")">Mọi trạng thái</option>
+                <option value="Blacklisted" selected="@(Model.StatusFilter == "Blacklisted")">Đang bị Blacklist</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+            <button type="submit" class="btn btn-sm btn-arena-primary fw-bold">Lọc CLB</button>
+        </div>
+    </form>
+</div>
+
+<div class="adm-card">
+    <div class="table-responsive">
+        <table class="adm-table">
+            <thead>
+                <tr>
+                    <th>Câu lạc bộ</th>
+                    <th>Chủ đội (Owner)</th>
+                    <th>Quy mô &amp; Uy tín</th>
+                    <th>Kích hoạt Gói Plus/Pro</th>
+                    <th>Trạng thái &amp; Chuyển giao</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.Teams)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-bold">
+                                <a asp-controller="Teams" asp-action="PublicProfile" asp-route-slug="@t.Slug" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
+                                    @t.Name <i data-lucide="external-link" class="small" aria-hidden="true"></i>
+                                </a>
+                            </div>
+                            <div class="small text-muted">@(t.ActivityArea ?? "Chưa đặt khu vực")</div>
+                        </td>
+                        <td class="small">@t.OwnerDisplay</td>
+                        <td class="adm-tabular small">
+                            <div>@t.PlayerCount cầu thủ · @t.MemberCount tài khoản</div>
+                            <div class="text-warning fw-bold">@t.AverageRating.ToString("0.0") <i data-lucide="star" aria-hidden="true"></i> <span class="text-muted fw-normal">(@t.ValidReviewCount)</span></div>
+                        </td>
+                        <td>
+                            <form asp-action="UpdateTeamPlan" method="post" class="d-flex gap-1 align-items-center flex-wrap">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="teamId" value="@t.Id" />
+                                <select name="planTier" class="form-select form-select-sm" style="width:92px;">
+                                    <option value="@PlanTier.Free" selected="@(t.PlanTier == PlanTier.Free)">Free</option>
+                                    <option value="@PlanTier.Plus" selected="@(t.PlanTier == PlanTier.Plus)">Plus</option>
+                                    <option value="@PlanTier.Pro" selected="@(t.PlanTier == PlanTier.Pro)">Pro</option>
+                                </select>
+                                <input type="number" name="durationDays" value="30" min="7" max="365" class="form-control form-control-sm adm-tabular" style="width:72px;" title="Số ngày gia hạn" />
+                                <button type="submit" class="btn btn-sm btn-outline-success fw-semibold">Lưu</button>
+                            </form>
+                            @if (t.PlanExpiresAt.HasValue)
+                            {
+                                <div class="small text-muted mt-1">Hết hạn: @t.PlanExpiresAt.Value.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                            }
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2 align-items-center flex-wrap">
+                                <form asp-action="SetTeamVisibility" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="teamId" value="@t.Id" />
+                                    <input type="hidden" name="isPublic" value="@((!t.IsPublic).ToString().ToLowerInvariant())" />
+                                    <button type="submit" class="btn btn-sm @(t.IsPublic ? "btn-outline-secondary" : "btn-outline-primary")" title="@(t.IsPublic ? "Ẩn đội test/nội bộ khỏi Khám phá & BXH" : "Hiện lại đội trên Khám phá & BXH")">
+                                        <i data-lucide="@(t.IsPublic ? "eye-off" : "eye")" aria-hidden="true"></i> @(t.IsPublic ? "Ẩn công khai" : "Đang ẩn")
+                                    </button>
+                                </form>
+                                <form asp-action="SetTeamBlacklist" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="teamId" value="@t.Id" />
+                                    <input type="hidden" name="isRestricted" value="@((!t.IsRestricted).ToString().ToLowerInvariant())" />
+                                    <input type="hidden" name="reason" value="@(t.IsRestricted ? "Admin gỡ hạn chế từ trang quản lý CLB" : "Admin tạm hạn chế bắt đối")" />
+                                    <button type="submit" class="btn btn-sm @(t.IsRestricted ? "btn-outline-success" : "btn-outline-danger")">
+                                        @(t.IsRestricted ? "Gỡ Blacklist" : "Blacklist")
+                                    </button>
+                                </form>
+
+                                @if (t.CandidateOwners.Count > 1)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#transfer-@t.Id.ToString("N")">
+                                        Đổi Owner
+                                    </button>
+                                }
+                            </div>
+                            @if (t.CandidateOwners.Count > 1)
+                            {
+                                <div class="collapse mt-2" id="transfer-@t.Id.ToString("N")">
+                                    <form asp-action="TransferTeamOwner" method="post" class="d-flex gap-1">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="teamId" value="@t.Id" />
+                                        <select name="newOwnerUserId" class="form-select form-select-sm">
+                                            @foreach (var c in t.CandidateOwners)
+                                            {
+                                                <option value="@c.UserId">@c.DisplayName</option>
+                                            }
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-warning text-dark fw-bold flex-shrink-0">Chuyển</button>
+                                    </form>
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

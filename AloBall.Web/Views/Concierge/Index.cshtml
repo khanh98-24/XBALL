@@ -1,0 +1,803 @@
+@model AloBall.Web.Models.ConciergeWorkspaceViewModel
+@using AloBall.Web.Data.Entities
+@{
+    ViewData["Title"] = "Thi Đấu Trọn Gói & Xếp Cặp Tự Động";
+    bool isAutoPairTab = string.Equals(Model.ActiveTab, "autopair", StringComparison.OrdinalIgnoreCase);
+    var team = Model.SelectedTeam;
+    bool hasPaidPlan = team?.IsPaidPlanActive == true;
+    int mask = Model.ScheduleInput.DaysOfWeekMask;
+    var days = new (int DayInt, string Label)[]
+    {
+        (1, "T2"), (2, "T3"), (3, "T4"), (4, "T5"), (5, "T6"), (6, "T7"), (0, "CN")
+    };
+}
+
+<style>
+    .cg-hero {
+        background: linear-gradient(135deg, #064E3B 0%, #0F172A 100%);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        border-radius: 18px;
+        padding: 1.4rem;
+        color: #F8FAFC;
+        margin-bottom: 1.15rem;
+        box-shadow: 0 12px 30px rgba(2, 6, 23, 0.2);
+    }
+    .cg-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.6rem;
+        background: #0F172A;
+        padding: 0.4rem;
+        border-radius: 14px;
+        margin-bottom: 1.25rem;
+    }
+    .cg-tab-link {
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        border-radius: 10px;
+        font-weight: 700;
+        color: #CBD5E1;
+        text-decoration: none;
+        padding: 0.5rem 0.9rem;
+        transition: all 0.16s ease;
+    }
+    .cg-tab-link:hover { color: #FFFFFF; background: rgba(255, 255, 255, 0.06); }
+    .cg-tab-link.active {
+        background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+        color: #FFFFFF;
+        box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+    }
+    .cg-btn {
+        min-height: 48px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        font-weight: 700;
+        border-radius: 11px;
+        padding: 0.55rem 1.1rem;
+    }
+    .cg-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 16px;
+        padding: 1.25rem;
+        box-shadow: var(--ab-shadow-sm);
+    }
+    .cg-card .badge {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        text-align: left;
+        line-height: 1.3;
+        font-size: 0.72rem;
+    }
+    .cg-estimator-total {
+        background: linear-gradient(135deg, #064E3B 0%, #0F172A 100%);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        border-radius: 14px;
+        padding: 1rem 1.15rem;
+        color: #F8FAFC;
+    }
+    .cg-day-pill input { display: none; }
+    .cg-day-pill label {
+        min-height: 48px;
+        min-width: 52px;
+        padding: 0 0.9rem;
+        border-radius: 10px;
+        border: 1px solid #CBD5E1;
+        background: #F8FAFC;
+        color: #0F172A;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        user-select: none;
+    }
+    .cg-day-pill input:checked + label {
+        background: #064E3B;
+        color: #ECFDF5;
+        border-color: #10B981;
+    }
+    .cg-mode-option input { display: none; }
+    .cg-mode-option label {
+        display: block;
+        min-height: 76px;
+        padding: 0.85rem 1rem;
+        border-radius: 12px;
+        border: 2px solid #E2E8F0;
+        background: #F8FAFC;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .cg-mode-option input:checked + label {
+        border-color: #10B981;
+        background: #ECFDF5;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.14);
+    }
+    .cg-tracker {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.5rem;
+        margin: 0.85rem 0;
+    }
+    @@media (max-width: 767px) {
+        .cg-tracker { grid-template-columns: repeat(2, 1fr); }
+        .cg-tabs { grid-template-columns: 1fr; }
+    }
+    .cg-step {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 0.65rem 0.75rem;
+        font-size: 0.8rem;
+    }
+    .cg-step.done {
+        background: #ECFDF5;
+        border-color: #10B981;
+    }
+    .cg-step.skipped {
+        background: #F1F5F9;
+        color: #64748B;
+    }
+    .cg-upgrade-banner {
+        background: linear-gradient(135deg, #FEF3C7 0%, #FFFBEB 100%);
+        border: 1px solid #F59E0B;
+        border-radius: 16px;
+        padding: 1.25rem;
+        margin-bottom: 1.25rem;
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <div class="cg-hero">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-2" style="background: rgba(245,158,11,0.18); border: 1px solid rgba(245,158,11,0.45); color: #FDE68A; font-size: 0.78rem; font-weight: 700;">
+                    XBALL CLUB PLUS / PRO
+                </div>
+                <h1 class="h3 fw-bold text-white mb-1">Thi Đấu Trọn Gói A–Z &amp; Xếp Cặp Tự Động</h1>
+                <p class="mb-0 text-white-50 small">Ghép đối đúng trình độ Sao Xball &amp; độ thân thiện · Tự giữ sân trống · Điều phối trọng tài Pro · Khởi tạo Matchday &amp; Chia tiền VietQR.</p>
+            </div>
+
+            @if (Model.IsAuthenticated && Model.ManagedTeams.Any() && team != null)
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <form method="get" asp-controller="Concierge" asp-action="Index" class="d-flex align-items-center gap-2">
+                        <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                        <select name="teamId" class="form-select" style="min-height: 48px;" onchange="this.form.submit()">
+                            @foreach (var t in Model.ManagedTeams)
+                            {
+                                <option value="@t.Id" selected="@(t.Id == team.Id)">CLB: @t.Name (@t.PlanTier)</option>
+                            }
+                        </select>
+                    </form>
+                    <div class="px-3 py-2 rounded-3" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);">
+                        <span class="small text-warning fw-bold">@Model.SelectedTeamStars <i data-lucide="star" aria-hidden="true"></i> Xball</span>
+                        <span class="mx-1 text-white-50">·</span>
+                        <span class="small text-white">@team.AverageRating.ToString("0.0") <i data-lucide="star" class="text-warning" aria-hidden="true"></i></span>
+                        <span class="mx-1 text-white-50">·</span>
+                        @if (hasPaidPlan)
+                        {
+                            <span class="badge bg-success">@team.PlanTier @(team.PlanExpiresAt.HasValue ? $"(đến {team.PlanExpiresAt.Value:dd/MM})" : "")</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Free</span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (!Model.IsAuthenticated)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-md-4">
+                <div class="cg-card h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle mb-2">MIỄN PHÍ MÃI MÃI</span>
+                        <h2 class="h5 fw-bold mb-1">Xball Free · CLB Phủi</h2>
+                        <div class="h4 fw-bold text-success mb-2">0đ <small class="fs-6 fw-normal text-muted">/ tháng</small></div>
+                        <p class="small text-muted mb-3">Đủ trọn bộ quản lý cho đội lớp, CLB văn phòng &amp; hội bạn phủi.</p>
+                        <ul class="small ps-3 mb-3 text-secondary">
+                            <li>Điểm danh Zalo &amp; chia tiền sân VietQR không giới hạn</li>
+                            <li>Tự tìm đối giao lưu theo % Cân kèo &amp; gu đá</li>
+                            <li>Đăng &amp; nhận kèo đá ké / mượn cầu thủ 2 chiều</li>
+                            <li>Miniface cầu thủ &amp; 37 kỹ năng PlayStyles</li>
+                        </ul>
+                    </div>
+                    <a asp-controller="Account" asp-action="Register" class="btn btn-outline-success cg-btn w-100">Vào sân miễn phí</a>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="cg-card h-100 d-flex flex-column justify-content-between border-success" style="border-width:2px;">
+                    <div>
+                        <span class="badge bg-warning text-dark mb-2">DÙNG THỬ 14 NGÀY MIỄN PHÍ</span>
+                        <h2 class="h5 fw-bold mb-1">Club Plus · Xếp Cặp Tự Động</h2>
+                        <div class="h4 fw-bold text-success mb-2">~55k–75k <small class="fs-6 fw-normal text-muted">/ người / trận (14 người)</small></div>
+                        <p class="small text-muted mb-3">Đội chỉ cần chọn khung giờ cố định hàng tuần — Xball tự ghép đối cân trình &amp; giữ sân giúp bạn.</p>
+                        <ul class="small ps-3 mb-3 text-secondary">
+                            <li>Tự động tìm đối hợp gu (né đội đá rát) mỗi tuần</li>
+                            <li>Giữ sân trống theo khu vực (Cầu Giấy, Mỹ Đình, Thủ Đức…)</li>
+                            <li>Tự khởi tạo điểm danh + chia tiền sân VietQR sau trận</li>
+                        </ul>
+                    </div>
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/Concierge" class="btn btn-success cg-btn w-100">Đăng nhập dùng thử 14 ngày</a>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="cg-card h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle mb-2">TRỌN GÓI A–Z + TRỌNG TÀI</span>
+                        <h2 class="h5 fw-bold mb-1">Club Pro · Giao Hữu Chuyên Nghiệp</h2>
+                        <div class="h4 fw-bold text-success mb-2">~75k–95k <small class="fs-6 fw-normal text-muted">/ người / trận (14 người)</small></div>
+                        <p class="small text-muted mb-3">Phù hợp trận giao lưu công ty, tiếp đối tác hoặc giải khoa/trường cần trọng tài chuẩn mực.</p>
+                        <ul class="small ps-3 mb-3 text-secondary">
+                            <li>Bao gồm toàn bộ tiện ích Club Plus</li>
+                            <li>Điều phối trọng tài chuyên nghiệp (tính Sao Xball chuẩn)</li>
+                            <li>Hỗ trợ bù người khẩn cấp nếu đội thiếu quân phút chót</li>
+                        </ul>
+                    </div>
+                    <a asp-controller="Contact" asp-action="Index" class="btn btn-outline-secondary cg-btn w-100">Xem danh bạ sân &amp; trọng tài</a>
+                </div>
+            </div>
+        </div>
+        <!-- Guest Quick Budget Estimator & Zalo Consultation Builder (Zero login wall for busy captains/managers) -->
+        <section class="cg-card mb-4" id="cgGuestEstimator" aria-labelledby="cgGuestEstTitle">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">ƯỚC TÍNH NHANH · KHÔNG CẦN ĐĂNG NHẬP</span>
+                    <h3 class="h5 fw-bold mb-0" id="cgGuestEstTitle">Tính nhanh ngân sách trận trọn gói &amp; Copy gửi nhóm Zalo</h3>
+                </div>
+                <div class="d-flex flex-wrap gap-2 small text-muted">
+                    <span>Không phí ẩn</span>
+                    <span><i data-lucide="rotate-ccw" class="text-success me-1" aria-hidden="true"></i>Hoàn cọc 100% trước 12h</span>
+                    <span>Có biên nhận quỹ đội / công ty</span>
+                </div>
+            </div>
+            <div class="row g-3 align-items-stretch">
+                <div class="col-12 col-xl-7">
+                    <div class="row g-2">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold mb-1" for="cgEstPitch">Loại sân</label>
+                            <select id="cgEstPitch" class="form-select form-select-sm">
+                                <option value="7" selected>Sân 7 · 14 người</option>
+                                <option value="5">Sân 5 · 10 người</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold mb-1" for="cgEstCity">Khu vực</label>
+                            <select id="cgEstCity" class="form-select form-select-sm">
+                                <option value="Hà Nội" selected>Hà Nội</option>
+                                <option value="TP.HCM">TP.HCM</option>
+                                <option value="Đà Nẵng">Đà Nẵng</option>
+                                <option value="Tỉnh/TP khác">Tỉnh/TP khác (63 tỉnh)</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold mb-1" for="cgEstSlot">Khung giờ thi đấu</label>
+                            <select id="cgEstSlot" class="form-select form-select-sm">
+                                <option value="evening" selected>Sau giờ làm · 18h30–22h</option>
+                                <option value="afternoon">Chiều học đường · 16h–18h30</option>
+                                <option value="weekend">Cuối tuần · Sáng / Chiều</option>
+                            </select>
+                        </div>
+                        <div class="col-12 d-flex flex-wrap gap-3 pt-1">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="cgEstRef" checked />
+                                <label class="form-check-label small fw-semibold" for="cgEstRef">Kèm Trọng tài Pro (+300k/trận)</label>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="cgEstReceipt" />
+                                <label class="form-check-label small fw-semibold" for="cgEstReceipt">Cần biên nhận điện tử cho thủ quỹ / tiếp đối tác</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-xl-5">
+                    <div class="cg-estimator-total h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="small text-white-50 mb-1">Dự toán mỗi người</div>
+                            <div class="fs-4 fw-bold text-warning lh-sm mb-1" id="cgEstPerPlayer">~83.000đ/người</div>
+                            <div class="small text-white-50 mb-3" id="cgEstBreakdown">Tổng trận ~1.150.000đ (Sân 7 + Nước + Trọng tài) · 14 cầu thủ</div>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-warning text-dark fw-bold btn-sm py-2" id="cgEstCopyZalo">
+                                <i data-lucide="clipboard-check" class="me-1" aria-hidden="true"></i>Copy dự toán &amp; gửi Zalo
+                            </button>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-light btn-sm flex-grow-1" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal">
+                                    <i data-lucide="qr-code" class="me-1" aria-hidden="true"></i>Thử Chia VietQR
+                                </button>
+                                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/Concierge" class="btn btn-success btn-sm flex-grow-1 fw-bold">
+                                    Đặt lịch ngay →
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="cg-card text-center py-4">
+            <h3 class="h6 fw-bold mb-1">Bạn là Thủ quỹ, Đội trưởng văn phòng hay Lớp trưởng?</h3>
+            <p class="text-muted small mb-3">Copy dự toán phía trên gửi nhóm Zalo đội để chốt ngân sách trước, hoặc đăng nhập 10 giây (OTP Email) để đặt lịch tự động hàng tuần.</p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="/Concierge" class="btn btn-success cg-btn">Đăng nhập đặt lịch trọn gói</a>
+                <a asp-controller="LoanMarket" asp-action="Index" class="btn btn-outline-success cg-btn">Tìm kèo đá ké trước</a>
+            </div>
+        </div>
+    }
+    else if (team == null)
+    {
+        <div class="cg-card text-center py-5">
+            <i data-lucide="users" class="display-5 text-success" aria-hidden="true"></i>
+            <h2 class="h5 fw-bold mt-3">Bạn chưa làm Đội trưởng / Quản lý CLB nào</h2>
+            <p class="text-muted small mb-3">Hãy tạo đội bóng mới để trải nghiệm tự động ghép cặp và đặt sân trọng tài trọn gói A–Z.</p>
+            <a asp-controller="Teams" asp-action="Create" class="btn btn-success cg-btn">Tạo đội bóng ngay</a>
+        </div>
+    }
+    else
+    {
+        @if (!hasPaidPlan)
+        {
+            <div class="cg-upgrade-banner d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="fw-bold text-dark fs-6 mb-1"><i data-lucide="gem" class="text-warning me-2" aria-hidden="true"></i>CLB <strong>@team.Name</strong> đang ở gói Free</div>
+                    <div class="small text-secondary">Kích hoạt dùng thử <strong>Club Plus 14 ngày miễn phí</strong> để mở khóa ngay tính năng Xếp cặp tự động lịch cố định &amp; Thi đấu trọn gói A–Z (bao gồm cả chế độ Chuyên nghiệp có trọng tài).</div>
+                </div>
+                <form method="post" asp-controller="Concierge" asp-action="ActivateTrial" class="d-flex flex-wrap gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="teamId" value="@team.Id" />
+                    <input type="hidden" name="tier" value="@PlanTier.Plus" />
+                    <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                    <button type="submit" class="btn btn-warning text-dark cg-btn px-4">
+                        <i data-lucide="zap" aria-hidden="true"></i> Kích hoạt dùng thử Plus 14 ngày
+                    </button>
+                </form>
+            </div>
+        }
+
+        @await Component.InvokeAsync("FlashDealsBanner", new { region = team.ActivityArea })
+
+        <nav class="cg-tabs" aria-label="Chế độ Thi đấu trọn gói">
+            <a class="cg-tab-link @(!isAutoPairTab ? "active" : "")"
+               asp-controller="Concierge" asp-action="Index" asp-route-teamId="@team.Id" asp-route-tab="concierge">
+                <i data-lucide="trophy" aria-hidden="true"></i>
+                <span>Thi đấu trọn gói A–Z</span>
+            </a>
+            <a class="cg-tab-link @(isAutoPairTab ? "active" : "")"
+               asp-controller="Concierge" asp-action="Index" asp-route-teamId="@team.Id" asp-route-tab="autopair">
+                <i data-lucide="calendar" aria-hidden="true"></i>
+                <span>Xếp cặp tự động lịch cố định</span>
+            </a>
+        </nav>
+
+        @if (!isAutoPairTab)
+        {
+            <!-- TAB 1: THI ĐẤU TRỌN GÓI A-Z -->
+            <div class="row g-4">
+                <div class="col-12 col-lg-5">
+                    <div class="cg-card">
+                        <h2 class="h5 fw-bold mb-1">Đặt kèo trọn gói 1 chạm</h2>
+                        <p class="small text-muted mb-3">Hệ thống tự tìm đối xứng tầm, giữ sân trống và điều phối trọng tài (nếu chọn Chuyên nghiệp).</p>
+
+                        <form method="post" asp-controller="Concierge" asp-action="CreateConciergeOrder">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="TeamId" value="@team.Id" />
+
+                            <div class="row g-3">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold">Ngày đá</label>
+                                    <input type="date" name="PlayDate" class="form-control" style="min-height: 48px;"
+                                           value="@Model.OrderInput.PlayDate.ToString("yyyy-MM-dd")" required />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold">Giờ bóng lăn (Giờ VN)</label>
+                                    <input type="time" name="KickoffTime" class="form-control" style="min-height: 48px;"
+                                           value="@Model.OrderInput.KickoffTime.ToString(@"hh\:mm")" required />
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold">Khu vực thi đấu</label>
+                                    <input type="text" name="Region" list="regionList" class="form-control" style="min-height: 48px;"
+                                           value="@Model.OrderInput.Region" placeholder="VD: Cầu Giấy, Đống Đa, Hai Bà Trưng..." required />
+                                    <datalist id="regionList">
+                                        @foreach (var r in Model.SuggestedRegions)
+                                        {
+                                            <option value="@r"></option>
+                                        }
+                                    </datalist>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold">Sao Xball tối thiểu</label>
+                                    <input type="number" name="MinStars" step="1" min="0" max="500" class="form-control" style="min-height: 48px;"
+                                           value="@Model.OrderInput.MinStars" required />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold">Sao Xball tối đa</label>
+                                    <input type="number" name="MaxStars" step="1" min="0" max="500" class="form-control" style="min-height: 48px;"
+                                           value="@Model.OrderInput.MaxStars" required />
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold">Độ thân thiện đối thủ</label>
+                                    <select name="MinFriendlyRating" class="form-select" style="min-height: 48px;">
+                                        <option value="4.0" selected="@(Model.OrderInput.MinFriendlyRating >= 4.0)">&ge; 4.0 sao (Rất thân thiện)</option>
+                                        <option value="3.5" selected="@(Model.OrderInput.MinFriendlyRating >= 3.5 && Model.OrderInput.MinFriendlyRating < 4.0)">&ge; 3.5 sao (Thân thiện)</option>
+                                        <option value="3.0" selected="@(Model.OrderInput.MinFriendlyRating < 3.5)">&ge; 3.0 sao (Mở rộng)</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="AvoidHardTackle" value="true" id="chkConciergeAvoid" checked="@Model.OrderInput.AvoidHardTackle" />
+                                        <input type="hidden" name="AvoidHardTackle" value="false" />
+                                        <label class="form-check-label small fw-semibold" for="chkConciergeAvoid">Tránh đội có &ge; 35% đánh giá “Đá rát – quyết liệt”</label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold d-block">Chế độ thi đấu</label>
+                                    <div class="row g-2">
+                                        <div class="col-6 cg-mode-option">
+                                            <input type="radio" name="IsProWithReferee" value="false" id="modeAmateur" checked="@(!Model.OrderInput.IsProWithReferee)" />
+                                            <label for="modeAmateur">
+                                                <div class="fw-bold small text-dark">Nghiệp dư</div>
+                                                <div class="text-muted" style="font-size: 0.74rem;">Tìm đối + Giữ sân, không trọng tài</div>
+                                            </label>
+                                        </div>
+                                        <div class="col-6 cg-mode-option">
+                                            <input type="radio" name="IsProWithReferee" value="true" id="modePro" checked="@Model.OrderInput.IsProWithReferee" />
+                                            <label for="modePro">
+                                                <div class="fw-bold small text-dark"><i data-lucide="megaphone" class="text-warning me-1" aria-hidden="true"></i>Chuyên nghiệp</div>
+                                                <div class="text-muted" style="font-size: 0.74rem;">Tìm đối + Giữ sân + Có trọng tài</div>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-12 pt-1">
+                                    <button type="submit" class="btn btn-success w-100 cg-btn" disabled="@(!hasPaidPlan)">
+                                        <i data-lucide="rocket" aria-hidden="true"></i> Tự động ghép đối, đặt sân &amp; tạo Matchday
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-7">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <h2 class="h5 fw-bold mb-0">Kèo trọn gói đã khởi tạo (@Model.ConciergeOrders.Count)</h2>
+                    </div>
+
+                    @if (!Model.ConciergeOrders.Any())
+                    {
+                        <div class="cg-card text-center py-5">
+                            <i data-lucide="calendar-check" class="display-6 text-secondary" aria-hidden="true"></i>
+                            <p class="mt-2 mb-0 text-muted small">Chưa có kèo trọn gói nào. Hãy chọn ngày giờ &amp; khu vực ở biểu mẫu bên cạnh để hệ thống lo từ A–Z!</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-3">
+                            @foreach (var o in Model.ConciergeOrders)
+                            {
+                                <div class="cg-card">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <div class="fw-bold fs-6 text-dark">
+                                                @o.TeamName <span class="text-success">vs</span> @(o.MatchedOpponentName ?? "Đang tìm đối")
+                                            </div>
+                                            <div class="small text-muted">
+                                                @o.KickoffAt.ToString("HH:mm dd/MM/yyyy") (Giờ VN)
+                                                · <i data-lucide="map-pin" class="text-danger me-1" aria-hidden="true"></i>@o.Region
+                                            </div>
+                                        </div>
+                                        <span class="badge @(o.IsProWithReferee ? "bg-warning text-dark" : "bg-success-subtle text-success border border-success-subtle") px-2 py-1">
+                                            @(o.IsProWithReferee ? "Chuyên nghiệp · Có trọng tài" : "Nghiệp dư · Không trọng tài")
+                                        </span>
+                                    </div>
+
+                                    <!-- Live 4-step Tracker -->
+                                    <div class="cg-tracker">
+                                        <div class="cg-step @(o.MatchedOpponentTeamId.HasValue ? "done" : "")">
+                                            <div class="fw-bold"><i data-lucide="circle-dot" class="text-success me-1" aria-hidden="true"></i>Đối thủ</div>
+                                            <div class="text-truncate">@(o.MatchedOpponentName ?? "Chưa có")</div>
+                                            <div class="text-muted">@o.MatchedOpponentStars <i data-lucide="star" class="text-warning" aria-hidden="true"></i> · @o.MatchedOpponentRating.ToString("0.0") uy tín</div>
+                                        </div>
+                                        <div class="cg-step @(o.BookedPitchSlotId.HasValue ? "done" : "")">
+                                            <div class="fw-bold"><i data-lucide="circle-dot" class="text-success me-1" aria-hidden="true"></i>Sân bóng</div>
+                                            <div class="text-truncate">@(o.BookedPitchName ?? "Chưa đặt")</div>
+                                            <div class="text-muted">@(o.BookedFieldCode ?? "") · @(o.PitchFeeVnd > 0 ? $"{o.PitchFeeVnd:N0}đ" : "")</div>
+                                        </div>
+                                        <div class="cg-step @(o.AssignedRefereeId.HasValue ? "done" : "skipped")">
+                                            <div class="fw-bold"><i data-lucide="circle-dot" class="@(o.AssignedRefereeId.HasValue ?" text-success" : "text-secondary") me-1" aria-hidden="true"></i>Trọng tài</div>
+                                            <div class="text-truncate">@(o.AssignedRefereeName ?? "Bỏ qua (Nghiệp dư)")</div>
+                                            <div class="text-muted">@(o.RefereeFeeVnd > 0 ? $"{o.RefereeFeeVnd:N0}đ" : "0đ")</div>
+                                        </div>
+                                        <div class="cg-step @(o.ResultMatchId.HasValue ? "done" : "")">
+                                            <div class="fw-bold"><i data-lucide="circle-dot" class="text-success me-1" aria-hidden="true"></i>Matchday &amp; Bill</div>
+                                            <div>Tổng: <strong>@o.EstimatedTotalFee.ToString("N0")đ</strong></div>
+                                            <div class="text-muted">Chia sẵn 50-50</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                                        <button type="button" class="btn btn-outline-success cg-btn js-copy-concierge-zalo"
+                                                data-zalo-text="@o.ZaloSummaryMessage">
+                                            <i data-lucide="clipboard-check" aria-hidden="true"></i> Copy thông báo kèo trọn gói Zalo
+                                        </button>
+
+                                        @if (o.ResultMatchId.HasValue)
+                                        {
+                                            <a asp-controller="Matches" asp-action="Detail" asp-route-id="@o.ResultMatchId.Value"
+                                               class="btn btn-dark cg-btn">
+                                                <i data-lucide="external-link" aria-hidden="true"></i> Mở phòng Matchday &amp; Chia tiền
+                                            </a>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <!-- TAB 2: XẾP CẶP TỰ ĐỘNG LỊCH CỐ ĐỊNH -->
+            <div class="row g-4">
+                <div class="col-12 col-lg-5">
+                    <div class="cg-card">
+                        <h2 class="h5 fw-bold mb-1">Cấu hình lịch đá cố định hàng tuần</h2>
+                        <p class="small text-muted mb-3">Hệ thống tự quét các CLB Plus/Pro trùng ngày, khu vực, Sao Xball và uy tín để đề xuất cặp đấu.</p>
+
+                        <form method="post" asp-controller="Concierge" asp-action="SaveRecurringSchedule">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="TeamId" value="@team.Id" />
+
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" name="IsAutoPairingEnabled" value="true" id="chkEnableAuto" checked="@Model.ScheduleInput.IsAutoPairingEnabled" />
+                                <input type="hidden" name="IsAutoPairingEnabled" value="false" />
+                                <label class="form-check-label fw-bold" for="chkEnableAuto">Bật tự động tìm &amp; ghép cặp hàng tuần</label>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold d-block">Ngày cố định trong tuần (T2–CN)</label>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach (var d in days)
+                                    {
+                                        bool isChecked = (mask & (1 << d.DayInt)) != 0;
+                                        <div class="cg-day-pill">
+                                            <input type="checkbox" name="SelectedDays" value="@d.DayInt" id="day_@d.DayInt" checked="@isChecked" />
+                                            <label for="day_@d.DayInt">@d.Label</label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold">Giờ đá (Giờ VN)</label>
+                                    <input type="time" name="PreferredKickoffTime" class="form-control" style="min-height: 48px;"
+                                           value="@Model.ScheduleInput.PreferredKickoffTime.ToString(@"hh\:mm")" required />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold">Khu vực</label>
+                                    <input type="text" name="Region" list="regionList2" class="form-control" style="min-height: 48px;"
+                                           value="@Model.ScheduleInput.Region" required />
+                                    <datalist id="regionList2">
+                                        @foreach (var r in Model.SuggestedRegions)
+                                        {
+                                            <option value="@r"></option>
+                                        }
+                                    </datalist>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold">Sao Xball Min</label>
+                                    <input type="number" name="MinAloballStars" min="0" max="500" class="form-control" style="min-height: 48px;"
+                                           value="@Model.ScheduleInput.MinAloballStars" />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold">Sao Xball Max</label>
+                                    <input type="number" name="MaxAloballStars" min="0" max="500" class="form-control" style="min-height: 48px;"
+                                           value="@Model.ScheduleInput.MaxAloballStars" />
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold">Độ thân thiện tối thiểu</label>
+                                    <select name="MinFriendlyRating" class="form-select" style="min-height: 48px;">
+                                        <option value="4.0" selected="@(Model.ScheduleInput.MinFriendlyRating >= 4.0)">&ge; 4.0 sao (Rất thân thiện)</option>
+                                        <option value="3.5" selected="@(Model.ScheduleInput.MinFriendlyRating >= 3.5 && Model.ScheduleInput.MinFriendlyRating < 4.0)">&ge; 3.5 sao (Thân thiện)</option>
+                                        <option value="3.0" selected="@(Model.ScheduleInput.MinFriendlyRating < 3.5)">&ge; 3.0 sao</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="AvoidHardTackle" value="true" id="chkSchedAvoid" checked="@Model.ScheduleInput.AvoidHardTackle" />
+                                        <input type="hidden" name="AvoidHardTackle" value="false" />
+                                        <label class="form-check-label small fw-semibold" for="chkSchedAvoid">Tránh đối thủ có &ge; 35% đánh giá “Đá rát”</label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-dark w-100 cg-btn" disabled="@(!hasPaidPlan)">
+                                        <i data-lucide="save" aria-hidden="true"></i> Lưu lịch cố định
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-7">
+                    <div class="cg-card mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <h2 class="h5 fw-bold mb-0">Kèo xếp cặp tự động</h2>
+                            <div class="small text-muted">Quét nhanh các CLB Plus/Pro khác có lịch khớp với @team.Name.</div>
+                        </div>
+                        <form method="post" asp-controller="Concierge" asp-action="RunAutoPairing">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="teamId" value="@team.Id" />
+                            <button type="submit" class="btn btn-success cg-btn px-4" disabled="@(!hasPaidPlan)">
+                                <i data-lucide="search" aria-hidden="true"></i> Quét &amp; Ghép cặp ngay
+                            </button>
+                        </form>
+                    </div>
+
+                    @if (!Model.AutoPairingOrders.Any())
+                    {
+                        <div class="cg-card text-center py-5">
+                            <i data-lucide="calendar-heart" class="display-6 text-secondary" aria-hidden="true"></i>
+                            <p class="mt-2 mb-0 text-muted small">Chưa có kèo ghép cặp tự động nào. Hãy lưu lịch cố định bên trái rồi nhấn <strong>“Quét &amp; Ghép cặp ngay”</strong>.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-3">
+                            @foreach (var p in Model.AutoPairingOrders)
+                            {
+                                <div class="cg-card">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                        <div>
+                                            <div class="fw-bold fs-6 text-dark">
+                                                @p.TeamName <span class="text-success">vs</span> @(p.MatchedOpponentName ?? "CLB đối tác")
+                                            </div>
+                                            <div class="small text-muted">
+                                                @p.KickoffAt.ToString("HH:mm dd/MM/yyyy") (Giờ VN)
+                                                · <i data-lucide="map-pin" class="text-danger me-1" aria-hidden="true"></i>@p.Region
+                                            </div>
+                                            <div class="small mt-1">
+                                                <span class="badge bg-warning text-dark me-1">@p.MatchedOpponentStars <i data-lucide="star" aria-hidden="true"></i> Xball</span>
+                                                <span class="badge bg-light text-dark border me-1">Uy tín @p.MatchedOpponentRating.ToString("0.0") <i data-lucide="star" class="text-warning" aria-hidden="true"></i></span>
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">Đá rát: @p.MatchedOpponentHardTacklePct%</span>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            @if (p.Status == ConciergeOrderStatus.Proposed)
+                                            {
+                                                <span class="badge bg-warning text-dark px-2 py-1">Chờ xác nhận</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success px-2 py-1">Đã tạo Matchday</span>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                                        <button type="button" class="btn btn-outline-success cg-btn js-copy-concierge-zalo"
+                                                data-zalo-text="@p.ZaloSummaryMessage">
+                                            <i data-lucide="clipboard-check" aria-hidden="true"></i> Copy tin nhắn Zalo
+                                        </button>
+
+                                        <div class="d-flex flex-wrap gap-2">
+                                            @if (p.Status == ConciergeOrderStatus.Proposed)
+                                            {
+                                                <form method="post" asp-controller="Concierge" asp-action="ConfirmAutoPairing">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="orderId" value="@p.Id" />
+                                                    <input type="hidden" name="teamId" value="@team.Id" />
+                                                    <button type="submit" class="btn btn-success cg-btn">
+                                                        <i data-lucide="check-circle" aria-hidden="true"></i> Chốt kèo &amp; Tạo phòng Matchday
+                                                    </button>
+                                                </form>
+                                                <form method="post" asp-controller="Concierge" asp-action="CancelOrder">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="orderId" value="@p.Id" />
+                                                    <input type="hidden" name="teamId" value="@team.Id" />
+                                                    <input type="hidden" name="tab" value="autopair" />
+                                                    <button type="submit" class="btn btn-outline-danger cg-btn">Bỏ qua</button>
+                                                </form>
+                                            }
+                                            else if (p.ResultMatchId.HasValue)
+                                            {
+                                                <a asp-controller="Matches" asp-action="Detail" asp-route-id="@p.ResultMatchId.Value" class="btn btn-dark cg-btn">
+                                                    <i data-lucide="external-link" aria-hidden="true"></i> Mở phòng Matchday
+                                                </a>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.js-copy-concierge-zalo').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var txt = btn.getAttribute('data-zalo-text') || '';
+                    if (!txt) return;
+                    navigator.clipboard.writeText(txt).then(function () {
+                        var oldHtml = btn.innerHTML;
+                        btn.innerHTML = '<i data-lucide="check-check" aria-hidden="true"></i> Đã copy tin nhắn Zalo!';
+                        btn.classList.remove('btn-outline-success');
+                        btn.classList.add('btn-success');
+                        setTimeout(function () {
+                            btn.innerHTML = oldHtml;
+                            btn.classList.remove('btn-success');
+                            btn.classList.add('btn-outline-success');
+                        }, 2200);
+                    });
+                });
+            });
+
+            var estPitch = document.getElementById('cgEstPitch');
+            var estSlot = document.getElementById('cgEstSlot');
+            var estCity = document.getElementById('cgEstCity');
+            var estRef = document.getElementById('cgEstRef');
+            var estReceipt = document.getElementById('cgEstReceipt');
+            var estPerEl = document.getElementById('cgEstPerPlayer');
+            var estBreakEl = document.getElementById('cgEstBreakdown');
+            var estCopyBtn = document.getElementById('cgEstCopyZalo');
+            function calcConciergeEst() {
+                if (!estPitch || !estPerEl) return null;
+                var is7 = estPitch.value === '7';
+                var players = is7 ? 14 : 10;
+                var pitchFee = is7
+                    ? (estSlot.value === 'afternoon' ? 500000 : estSlot.value === 'weekend' ? 650000 : 750000)
+                    : (estSlot.value === 'afternoon' ? 300000 : estSlot.value === 'weekend' ? 420000 : 480000);
+                var waterFee = is7 ? 100000 : 60000;
+                var refFee = estRef && estRef.checked ? (estSlot.value === 'afternoon' ? 160000 : 300000) : 0;
+                var total = pitchFee + waterFee + refFee;
+                var per = Math.ceil(total / players / 1000) * 1000;
+                estPerEl.textContent = '~' + per.toLocaleString('vi-VN') + 'đ/người';
+                var items = (is7 ? 'Sân 7' : 'Sân 5') + ' + Nước' + (refFee > 0 ? ' + Trọng tài' : '');
+                estBreakEl.textContent = 'Tổng trận ~' + total.toLocaleString('vi-VN') + 'đ (' + items + ') · ' + players + ' cầu thủ';
+                return { is7: is7, players: players, total: total, per: per, refFee: refFee };
+            }
+            [estPitch, estSlot, estCity, estRef, estReceipt].forEach(function (el) {
+                if (el) el.addEventListener('change', calcConciergeEst);
+            });
+            calcConciergeEst();
+            if (estCopyBtn) {
+                estCopyBtn.addEventListener('click', function () {
+                    var res = calcConciergeEst();
+                    if (!res) return;
+                    var slotLabel = estSlot.options[estSlot.selectedIndex].text;
+                    var msg = '[XBALL TRỌN GÓI A-Z] DỰ TOÁN & YÊU CẦU TƯ VẤN\n'
+                        + '- Khu vực: ' + estCity.value + ' · ' + (res.is7 ? 'Sân 7 (14 người)' : 'Sân 5 (10 người)') + '\n'
+                        + '- Khung giờ: ' + slotLabel + '\n'
+                        + '- Trọng tài: ' + (res.refFee > 0 ? 'Có trọng tài Xball' : 'Không cần trọng tài') + '\n'
+                        + (estReceipt && estReceipt.checked ? '- Yêu cầu: Xuất biên nhận điện tử cho thủ quỹ / đối tác\n' : '')
+                        + '- Dự toán: ~' + res.total.toLocaleString('vi-VN') + 'đ (~' + res.per.toLocaleString('vi-VN') + 'đ/người)\n'
+                        + 'Xem gói & đặt lịch tại: ' + window.location.origin + '/Concierge';
+                    (window.aloballCopyText ? window.aloballCopyText(msg) : navigator.clipboard.writeText(msg)).then(function () {
+                        if (window.aloballToast) window.aloballToast('Đã copy dự toán trọn gói gửi nhóm Zalo!', 'success');
+                        var old = estCopyBtn.innerHTML;
+                        estCopyBtn.innerHTML = '<i data-lucide="check-check" class="me-1" aria-hidden="true"></i>Đã copy dự toán gửi Zalo!';
+                        setTimeout(function () { estCopyBtn.innerHTML = old; }, 2200);
+                    });
+                });
+            }
+        });
+    </script>
+}

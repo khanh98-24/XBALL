@@ -1,0 +1,36 @@
+@model Guid
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    int unreadMsg = ViewBag.UnreadMessagesCount as int? ?? 0;
+    int pendingFinance = ViewBag.PendingFinanceCount as int? ?? 0;
+    int upcomingSessions = ViewBag.UpcomingSessionsCount as int? ?? 0;
+}
+<nav class="club-nav club-nav-scroll" aria-label="Quản lý đội bóng">
+    <a class="@(controller == "Teams" && action == "Dashboard" && !string.Equals(Context.Request.Query["tab"], "info", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-controller="Teams" asp-action="Dashboard" asp-route-id="@Model" asp-route-tab="manage"><i data-lucide="layout-grid" aria-hidden="true"></i> Quản lý đội</a>
+    <a class="@((controller == "Teams" && action == "Dashboard" && string.Equals(Context.Request.Query["tab"], "info", StringComparison.OrdinalIgnoreCase)) || (controller == "Teams" && action == "Edit") ? "active" : "")" asp-controller="Teams" asp-action="Dashboard" asp-route-id="@Model" asp-route-tab="info"><i data-lucide="sliders-horizontal" aria-hidden="true"></i> Thông tin đội</a>
+    <a class="@(controller == "Teams" && (action == "Players" || action == "PlayerEditor") ? "active" : "")" asp-controller="Teams" asp-action="Players" asp-route-teamId="@Model"><i data-lucide="users" aria-hidden="true"></i> Cầu thủ &amp; áo đấu</a>
+    <a class="@(controller == "Attendance" ? "active" : "")" asp-controller="Attendance" asp-action="Sessions" asp-route-teamId="@Model">
+        <i data-lucide="calendar" aria-hidden="true"></i> Sinh hoạt
+        @if (upcomingSessions > 0)
+        {
+            <span class="club-nav-badge badge-emerald" title="@upcomingSessions buổi sắp tới">@upcomingSessions</span>
+        }
+    </a>
+    <a class="@(controller == "Matches" ? "active" : "")" asp-controller="Matches" asp-action="Index" asp-route-teamId="@Model"><i data-lucide="trophy" aria-hidden="true"></i> Trận đấu &amp; giải</a>
+    <a class="@(controller == "Finance" ? "active" : "")" asp-controller="Finance" asp-action="TeamReport" asp-route-teamId="@Model">
+        <i data-lucide="wallet" aria-hidden="true"></i> Quỹ &amp; Thu chi
+        @if (pendingFinance > 0)
+        {
+            <span class="club-nav-badge badge-amber" title="@pendingFinance khoản chưa thu">@pendingFinance</span>
+        }
+    </a>
+    <a class="@(controller == "FireKeeping" ? "active" : "")" asp-controller="FireKeeping" asp-action="Index" asp-route-teamId="@Model"><i data-lucide="flame" aria-hidden="true"></i> Giữ Lửa</a>
+    <a class="@(controller == "Teams" && (action == "Messages" || action == "Conversation") ? "active" : "")" asp-controller="Teams" asp-action="Messages" asp-route-teamId="@Model">
+        <i data-lucide="message-square" aria-hidden="true"></i> Tin nhắn &amp; Liên hệ
+        @if (unreadMsg > 0)
+        {
+            <span class="club-nav-badge badge-danger" title="@unreadMsg tin nhắn chưa đọc">@unreadMsg</span>
+        }
+    </a>
+</nav>

@@ -1,0 +1,136 @@
+@using AloBall.Web.Security
+@model AloBall.Web.Models.AdminUsersViewModel
+@{
+    ViewData["Title"] = "Người dùng & Phân quyền";
+    string[] roleFilters = ["ALL", AdminRoles.Admin, AdminRoles.TeamLeader, AdminRoles.Player];
+}
+
+<div class="adm-page-head">
+    <div>
+        <div class="adm-eyebrow">CỘNG ĐỒNG &amp; PHÂN QUYỀN (ASP.NET CORE IDENTITY)</div>
+        <h1>Người dùng &amp; Phân quyền RBAC</h1>
+        <p class="text-muted small mb-0">
+            Tổng <strong>@Model.TotalCount</strong> tài khoản · <strong>@Model.AdminUsersCount</strong> quản trị viên · <strong>@Model.LockedUsersCount</strong> đang bị khóa.
+            Bấm vào bất kỳ tài khoản nào để mở <strong>Slide-Over Drawer</strong> phân quyền hoặc hỗ trợ nhanh.
+        </p>
+    </div>
+    <div>
+        @if (Model.CanAssignRoles)
+        {
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                Admin hệ thống: 3 loại tài khoản (Admin · Lãnh đội · Người chơi)
+            </span>
+        }
+        else
+        {
+            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2">
+                Chỉ Admin hệ thống được đổi loại tài khoản
+            </span>
+        }
+    </div>
+</div>
+
+<!-- Search & Filters -->
+<div class="adm-card adm-card-pad mb-4">
+    <form method="get" asp-action="Users" class="row g-2 align-items-center">
+        <div class="col-12 col-md-5">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text"><i data-lucide="search" aria-hidden="true"></i></span>
+                <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Tìm theo tên, email hoặc SĐT..." />
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <select name="roleFilter" class="form-select form-select-sm">
+                @foreach (var rf in roleFilters)
+                {
+                    <option value="@rf" selected="@(string.Equals(Model.RoleFilter, rf, StringComparison.OrdinalIgnoreCase))">
+                        @(rf == "ALL" ? "Tất cả vai trò" : AdminRoles.GetVietnameseTitle(rf))
+                    </option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <select name="statusFilter" class="form-select form-select-sm">
+                <option value="ALL" selected="@(Model.StatusFilter == "ALL")">Mọi trạng thái</option>
+                <option value="Locked" selected="@(Model.StatusFilter == "Locked")">Đang bị khóa</option>
+                <option value="PhoneVerified" selected="@(Model.StatusFilter == "PhoneVerified")">Đã xác thực SĐT</option>
+                <option value="Unverified" selected="@(Model.StatusFilter == "Unverified")">Chưa xác thực đủ</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+            <button type="submit" class="btn btn-sm btn-arena-primary fw-bold">Lọc danh sách</button>
+        </div>
+    </form>
+</div>
+
+<!-- Real Users Data Grid -->
+<div class="adm-card">
+    <div class="table-responsive">
+        <table class="adm-table">
+            <thead>
+                <tr>
+                    <th>Tài khoản</th>
+                    <th>Vai trò RBAC</th>
+                    <th>Xác thực</th>
+                    <th>CLB / XB Coin</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Kiểm tra</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Users.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">Không tìm thấy tài khoản nào khớp bộ lọc.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var u in Model.Users)
+                    {
+                        <tr class="adm-row-click" data-inspect-user="@u.Id">
+                            <td>
+                                <div class="fw-bold">@u.FullName</div>
+                                <div class="small text-muted font-monospace">@u.Email</div>
+                                @if (!string.IsNullOrWhiteSpace(u.PhoneNumber))
+                                {
+                                    <div class="small text-muted font-monospace">@u.PhoneNumber</div>
+                                }
+                            </td>
+                            <td>
+                                <span class="adm-role-badge adm-role-@u.HighestRole.ToLowerInvariant()">@AdminRoles.GetVietnameseTitle(u.HighestRole)</span>
+                            </td>
+                            <td>
+                                <span class="badge @(u.EmailConfirmed ? "bg-success-subtle text-success" : "bg-secondary-subtle text-muted") me-1">
+                                    Email @if (u.EmailConfirmed) { <i data-lucide="check" class="text-success" aria-hidden="true"></i> } else { <span>—</span> }
+                                </span>
+                                <span class="badge @(u.PhoneNumberConfirmed ? "bg-success-subtle text-success" : "bg-secondary-subtle text-muted")">
+                                    SĐT @if (u.PhoneNumberConfirmed) { <i data-lucide="check" class="text-success" aria-hidden="true"></i> } else { <span>—</span> }
+                                </span>
+                            </td>
+                            <td class="adm-tabular">
+                                <div>@u.TeamCount CLB</div>
+                                <div class="small text-warning fw-semibold">@u.AbCoinBalance XB Coin</div>
+                            </td>
+                            <td>
+                                @if (u.IsLocked)
+                                {
+                                    <span class="text-danger fw-bold small"><i data-lucide="lock" class="me-1" aria-hidden="true"></i>Đã khóa</span>
+                                }
+                                else
+                                {
+                                    <span class="text-success fw-bold small">Hoạt động</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold" data-inspect-user="@u.Id">
+                                    Phân quyền / Xem →
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

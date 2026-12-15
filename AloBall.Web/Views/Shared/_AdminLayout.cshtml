@@ -1,0 +1,165 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject AloBall.Web.Security.ISystemSettingsService SettingsService
+@inject AloBall.Web.Services.ITeamAuthorizationService TeamAuth
+@{
+    var csrfTokens = Antiforgery.GetAndStoreTokens(Context);
+    var liveSettings = await SettingsService.GetEffectiveSettingsAsync();
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+    var highestRole = await TeamAuth.GetHighestAdminRoleAsync(currentUserId) ?? "Admin";
+    var pageTitle = ViewData["Title"]?.ToString() ?? "Command Studio";
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<script>
+(function(){var t=localStorage.getItem('aloball-theme');if(!t)t='dark';document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<head>
+    <meta charset="utf-8" />
+    <meta name="csrf-token" content="@csrfTokens.RequestToken" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@pageTitle · Xball Command Studio</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/arena.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/aloball-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/aloball-night.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin-studio.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="arena-app adm-body">
+    @if (liveSettings.MaintenanceMode)
+    {
+        <div class="adm-maintenance-ribbon">
+            <span><i data-lucide="alert-octagon" class="me-2" aria-hidden="true"></i><strong>CHẾ ĐỘ BẢO TRÌ ĐANG BẬT</strong> — Người dùng thường thấy trang bảo trì 503; quản trị viên vẫn thao tác bình thường.</span>
+            <a asp-controller="Admin" asp-action="Settings" class="text-white fw-bold text-decoration-underline">Tắt trong Cài đặt →</a>
+        </div>
+    }
+
+    <div class="adm-shell">
+        @await Component.InvokeAsync("AdminSidebar")
+        <div class="adm-scrim" id="admScrim"></div>
+
+        <div class="adm-main">
+            <header class="adm-topbar">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <button type="button" class="adm-icon-btn d-lg-none" id="admOpenSidebar" aria-label="Mở menu quản trị">
+                        <i data-lucide="menu" aria-hidden="true"></i>
+                    </button>
+                    <nav class="adm-breadcrumb" aria-label="Breadcrumb">
+                        <a asp-controller="Admin" asp-action="Dashboard">Command Studio</a>
+                        <span class="opacity-50">/</span>
+                        <span class="adm-crumb-current">@pageTitle</span>
+                    </nav>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <button type="button" class="adm-topbar-search d-none d-md-inline-flex" data-open-cmd>
+                        <i data-lucide="search" aria-hidden="true"></i>
+                        <span>Tìm User, CLB, Lệnh...</span>
+                        <kbd>Ctrl K</kbd>
+                    </button>
+
+                    <span class="adm-role-badge adm-role-@highestRole.ToLowerInvariant()" title="@AloBall.Web.Security.AdminRoles.GetVietnameseTitle(highestRole)">
+                        @highestRole
+                    </span>
+
+                    <button class="ab-theme-toggle adm-icon-btn" type="button" aria-label="Chuyển giao diện sáng/tối" title="Sáng / Tối">
+                        <i data-lucide="sun" class="ab-theme-icon--light" aria-hidden="true"></i>
+                        <i data-lucide="moon" class="ab-theme-icon--dark" aria-hidden="true"></i>
+                    </button>
+
+                    <div class="dropdown">
+                        <button class="adm-user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="adm-avatar">@(string.IsNullOrEmpty(User.Identity?.Name) ? "A" : User.Identity.Name[..1].ToUpperInvariant())</span>
+                            <span class="d-none d-sm-inline text-truncate" style="max-width:140px;">@User.Identity?.Name</span>
+                            <i data-lucide="chevron-down" aria-hidden="true"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><span class="dropdown-header">@User.Identity?.Name (@highestRole)</span></li>
+                            <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i data-lucide="user" class="me-2" aria-hidden="true"></i>Hồ sơ cá nhân</a></li>
+                            <li><a class="dropdown-item" asp-controller="Teams" asp-action="Index"><i data-lucide="shield-check" class="me-2" aria-hidden="true"></i>Quay lại giao diện CLB</a></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li>
+                                <form asp-controller="Account" asp-action="Logout" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button class="dropdown-item text-danger" type="submit"><i data-lucide="log-out" class="me-2" aria-hidden="true"></i>Đăng xuất</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+
+            <main class="adm-content" id="main-content">
+                @if (TempData["Success"] != null)
+                {
+                    <div class="alert alert-success alert-dismissible fade show adm-alert" role="status">
+                        <i data-lucide="check-circle" class="me-2" aria-hidden="true"></i>@TempData["Success"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                }
+                @if (TempData["Error"] != null)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show adm-alert" role="alert">
+                        <i data-lucide="alert-triangle" class="me-2" aria-hidden="true"></i>@TempData["Error"]
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                }
+
+                @RenderBody()
+            </main>
+
+            <footer class="adm-footer">
+                <span>Xball Command Studio · @liveSettings.EntityName (MST: @liveSettings.TaxCode)</span>
+                <span class="font-monospace">Policy v@liveSettings.CurrentPolicyVersion</span>
+            </footer>
+        </div>
+    </div>
+
+    <!-- GLOBAL COMMAND PALETTE (Ctrl + K) -->
+    <div class="adm-cmd-modal" id="admCmdModal" aria-hidden="true" role="dialog" aria-label="Tìm kiếm nhanh Quản trị">
+        <div class="adm-cmd-backdrop" data-close-cmd></div>
+        <div class="adm-cmd-dialog">
+            <div class="adm-cmd-input-row">
+                <i data-lucide="search" class="text-muted" aria-hidden="true"></i>
+                <input type="text" id="admCmdInput" placeholder="Gõ email, tên user, tên CLB, hoặc tên chức năng (VD: cài đặt, kiểm duyệt, coin)..." autocomplete="off" />
+                <kbd>ESC</kbd>
+            </div>
+            <div class="adm-cmd-results" id="admCmdResults">
+                <div class="adm-cmd-empty">Nhập từ khóa để tìm tài khoản, CLB hoặc chuyển trang ngay...</div>
+            </div>
+            <div class="adm-cmd-hint">
+                <span>↑↓ để di chuyển · Enter để mở</span>
+                <span>Xball Command Palette</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHARED SLIDE-OVER INSPECTOR DRAWER -->
+    <div class="adm-drawer" id="admDrawer" aria-hidden="true" role="dialog" aria-label="Chi tiết đối tượng">
+        <div class="adm-drawer-backdrop" data-close-drawer></div>
+        <div class="adm-drawer-panel">
+            <div class="adm-drawer-head">
+                <div>
+                    <div class="adm-drawer-eyebrow" id="admDrawerEyebrow">CHI TIẾT</div>
+                    <h3 class="adm-drawer-title" id="admDrawerTitle">—</h3>
+                </div>
+                <button type="button" class="adm-icon-btn" data-close-drawer aria-label="Đóng">
+                    <i data-lucide="x" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="adm-drawer-body" id="admDrawerBody"></div>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="~/js/ab-icons.js" asp-append-version="true"></script>
+    <script src="~/js/arena.js" asp-append-version="true"></script>
+    <script src="~/js/admin-studio.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

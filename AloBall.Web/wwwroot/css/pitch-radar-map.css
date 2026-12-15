@@ -1,0 +1,766 @@
+/* =========================================================================
+   ALOBALL NATIONWIDE VIETNAM PITCH RADAR (Clean, Unobstructed, 63 Provinces)
+   ========================================================================= */
+
+.pitch-radar-shell {
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: #0B141A;
+    box-shadow: 0 10px 30px rgba(2, 6, 23, 0.22);
+    margin-bottom: 1.25rem;
+    position: relative;
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+[data-theme="light"] .pitch-radar-shell {
+    background: #FFFFFF;
+    border-color: #CBD5E1;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.pitch-radar-shell.is-fullscreen,
+.pitch-radar-shell:fullscreen {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 2050;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    display: flex;
+    flex-direction: column;
+}
+
+.pitch-radar-shell.is-fullscreen .pitch-radar-stage,
+.pitch-radar-shell:fullscreen .pitch-radar-stage {
+    flex: 1 1 auto;
+    height: auto !important;
+    min-height: 0;
+}
+
+body.aloball-map-fs-lock {
+    overflow: hidden !important;
+}
+
+/* Single Slim Command Bar ABOVE Map (Zero obstruction over map tiles) */
+.radar-cmd-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: linear-gradient(135deg, #06281E 0%, #0D1821 100%);
+    border-bottom: 1px solid rgba(52, 211, 153, 0.22);
+}
+
+[data-theme="light"] .radar-cmd-bar {
+    background: #F8FAFC;
+    border-bottom-color: #E2E8F0;
+}
+
+/* Inline Search Field */
+.radar-search-inline {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 180px;
+    display: flex;
+    align-items: center;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    padding: 0 8px 0 10px;
+    gap: 6px;
+    overflow: hidden;
+    transition: border-color 0.15s ease;
+}
+[data-theme="dark"] .arena-app .radar-search-inline input[type="text"].radar-search-input,
+[data-theme="light"] .arena-app .radar-search-inline input[type="text"].radar-search-input {
+    border: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+}
+
+.radar-search-inline:focus-within {
+    border-color: #10B981;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+[data-theme="light"] .radar-search-inline {
+    background: #FFFFFF;
+    border-color: #CBD5E1;
+}
+
+.radar-search-icon {
+    color: #34D399;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.radar-search-inline input.radar-search-input,
+.radar-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    border: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    color: #F8FAFC !important;
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.radar-search-input::placeholder {
+    color: #94A3B8;
+}
+
+[data-theme="light"] .radar-search-inline input.radar-search-input,
+[data-theme="light"] .radar-search-input {
+    color: #0F172A !important;
+}
+
+.radar-search-clear {
+    border: none;
+    background: transparent;
+    color: #94A3B8;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.radar-search-clear:hover {
+    background: rgba(148, 163, 184, 0.2);
+    color: #FFFFFF;
+}
+
+.radar-search-results {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 1200;
+    background: #0F1B24;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+[data-theme="light"] .radar-search-results {
+    background: #FFFFFF;
+    border-color: #CBD5E1;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+}
+
+.radar-search-item {
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    padding: 8px 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    cursor: pointer;
+    color: #F1F5F9;
+}
+
+[data-theme="light"] .radar-search-item {
+    color: #0F172A;
+}
+
+.radar-search-item:last-child {
+    border-bottom: none;
+}
+
+.radar-search-item:hover {
+    background: rgba(16, 185, 129, 0.14);
+}
+
+.radar-search-item-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.radar-search-item-sub {
+    font-size: 0.72rem;
+    color: #94A3B8;
+    line-height: 1.25;
+    margin-top: 2px;
+}
+
+.radar-search-empty {
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    color: #94A3B8;
+}
+
+/* Compact Selects & Pills */
+.radar-select-pill {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    line-height: 34px !important;
+    padding: 0 26px 0 10px !important;
+    vertical-align: middle;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background-color: rgba(255, 255, 255, 0.07);
+    color: #F1F5F9;
+    font-size: 0.79rem;
+    font-weight: 600;
+    max-width: 195px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.radar-select-pill option,
+.radar-select-pill optgroup {
+    background: #0F1B24;
+    color: #F1F5F9;
+}
+
+[data-theme="light"] .radar-select-pill {
+    background-color: #FFFFFF;
+    border-color: #CBD5E1;
+    color: #0F172A;
+}
+
+[data-theme="light"] .radar-select-pill option,
+[data-theme="light"] .radar-select-pill optgroup {
+    background: #FFFFFF;
+    color: #0F172A;
+}
+
+.radar-select-layer {
+    max-width: 124px;
+}
+
+.radar-segment-group {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 10px;
+    padding: 2px;
+    gap: 2px;
+}
+
+[data-theme="light"] .radar-segment-group {
+    background: #E2E8F0;
+    border-color: #CBD5E1;
+}
+
+.radar-seg-btn {
+    border: none;
+    background: transparent;
+    color: #CBD5E1;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.14s ease;
+}
+
+[data-theme="light"] .radar-seg-btn {
+    color: #334155;
+}
+
+.radar-seg-btn:hover {
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="light"] .radar-seg-btn:hover {
+    color: #0F172A;
+    background: rgba(255, 255, 255, 0.6);
+}
+
+.radar-seg-btn.active {
+    background: #10B981;
+    color: #052016 !important;
+}
+
+.radar-segment-group--sm .radar-seg-btn {
+    font-size: 0.73rem;
+    padding: 4px 9px;
+}
+
+.radar-cmd-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.radar-icon-btn {
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(255, 255, 255, 0.07);
+    color: #F1F5F9;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.14s ease;
+}
+
+.radar-icon-btn:hover,
+.radar-icon-btn.active {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: #10B981;
+    color: #6EE7B7;
+}
+
+[data-theme="light"] .radar-icon-btn {
+    background: #FFFFFF;
+    border-color: #CBD5E1;
+    color: #1E293B;
+}
+
+/* Unobstructed Map Canvas */
+.pitch-radar-stage {
+    position: relative;
+    width: 100%;
+    height: 490px;
+    background: #0D1821;
+}
+
+[data-theme="light"] .pitch-radar-stage {
+    background: #E2E8F0;
+}
+
+#aloballPitchRadarMap,
+#aloballPitchRadarMap.leaflet-container {
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    background: #0D1821;
+}
+[data-theme="light"] #aloballPitchRadarMap.leaflet-container {
+    background: #E2E8F0;
+}
+
+/* Minimal Non-Blocking HUD Chip (top-left) */
+.radar-hud-chip {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(10, 18, 26, 0.84);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #ECFDF5;
+    font-size: 0.74rem;
+    font-weight: 600;
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+    max-width: calc(100% - 76px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gps-pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #34D399;
+    flex-shrink: 0;
+}
+
+.gps-pulse-dot.is-loading {
+    background: #FBBF24;
+    animation: gpsDotPulse 1.5s infinite;
+}
+
+.gps-pulse-dot.is-fallback {
+    background: #38BDF8;
+}
+
+@keyframes gpsDotPulse {
+    0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); }
+    70% { box-shadow: 0 0 0 7px rgba(251, 191, 36, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+}
+
+/* Minimal Bottom-Right Zoom Pill (34px wide — zero map clutter) */
+.radar-zoom-dock {
+    position: absolute;
+    right: 10px;
+    bottom: 24px;
+    z-index: 500;
+    display: flex;
+    flex-direction: column;
+    background: rgba(10, 18, 26, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 10px;
+    overflow: hidden;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="light"] .radar-zoom-dock {
+    background: rgba(255, 255, 255, 0.94);
+    border-color: #CBD5E1;
+}
+
+.radar-ctrl-btn {
+    width: 34px;
+    height: 34px;
+    border: none;
+    background: transparent;
+    color: #F1F5F9;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.radar-ctrl-btn:last-child {
+    border-bottom: none;
+}
+
+.radar-ctrl-btn:hover {
+    background: rgba(16, 185, 129, 0.22);
+    color: #6EE7B7;
+}
+
+[data-theme="light"] .radar-ctrl-btn {
+    color: #0F172A;
+    border-bottom-color: #E2E8F0;
+}
+
+/* Route Card (only shown on demand when routing) */
+.radar-route-card {
+    position: absolute;
+    left: 12px;
+    bottom: 14px;
+    z-index: 520;
+    width: min(320px, calc(100% - 64px));
+    background: rgba(10, 18, 26, 0.95);
+    color: #F1F5F9;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(10px);
+}
+
+[data-theme="light"] .radar-route-card {
+    background: rgba(255, 255, 255, 0.97);
+    color: #0F172A;
+    border-color: #86EFAC;
+}
+
+.radar-route-metrics {
+    display: flex;
+    gap: 8px;
+    margin: 6px 0;
+}
+
+.radar-route-metric-pill {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: rgba(16, 185, 129, 0.15);
+    color: #34D399;
+}
+
+[data-theme="light"] .radar-route-metric-pill {
+    color: #065F46;
+}
+
+/* Slim Footer Bar */
+.pitch-radar-footer {
+    padding: 7px 12px;
+    background: #09131A;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: #94A3B8;
+}
+
+[data-theme="light"] .pitch-radar-footer {
+    background: #F8FAFC;
+    border-top-color: #E2E8F0;
+    color: #475569;
+}
+
+.radar-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.radar-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+}
+
+.legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    display: inline-block;
+}
+
+.dot-user { background: #3B82F6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35); }
+.dot-partner { background: #10B981; }
+.dot-osm { background: #F97316; }
+
+.radar-telemetry-pill {
+    font-weight: 700;
+    color: #34D399;
+}
+
+[data-theme="light"] .radar-telemetry-pill {
+    color: #059669;
+}
+
+/* Custom Pins & Glowing Emerald Clusters */
+.aloball-user-pin {
+    position: relative;
+    width: 22px;
+    height: 22px;
+}
+
+.aloball-user-pin .user-pulse {
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    background: rgba(59, 130, 246, 0.35);
+    animation: gpsDotPulse 1.8s infinite;
+}
+
+.aloball-user-pin .user-core {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: #2563EB;
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.aloball-pitch-pin {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.aloball-pitch-pin-price {
+    background: #064E3B;
+    color: #ECFDF5;
+    border: 1.5px solid #34D399;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 999px;
+    margin-bottom: -2px;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Override Leaflet MarkerCluster default green/yellow bubbles with crisp AloBall clusters */
+.ab-cluster-icon {
+    background: transparent;
+}
+
+.ab-cluster-bubble {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: #FFFFFF;
+    background: rgba(5, 150, 105, 0.92);
+    border: 2.5px solid rgba(167, 243, 208, 0.95);
+    box-shadow: 0 4px 14px rgba(5, 150, 105, 0.48);
+}
+
+.ab-cluster-bubble--lg {
+    background: rgba(6, 78, 59, 0.96);
+    border-color: #34D399;
+    font-size: 13px;
+}
+
+/* Crisp Popup Card */
+.leaflet-popup-content-wrapper {
+    border-radius: 14px !important;
+    padding: 0 !important;
+    overflow: hidden;
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
+    box-shadow: 0 12px 30px rgba(2, 6, 23, 0.32) !important;
+}
+
+.leaflet-popup-content {
+    margin: 0 !important;
+    width: 268px !important;
+}
+
+.ab-map-popup {
+    padding: 12px;
+    color: #0F172A;
+    background: #FFFFFF;
+}
+
+.ab-map-popup__badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+    margin-bottom: 5px;
+}
+
+.ab-map-popup__badge--partner { background: #DCFCE7; color: #065F46; }
+.ab-map-popup__badge--vn { background: #FFEDD5; color: #9A3412; }
+
+.ab-map-popup__title {
+    font-size: 0.9rem;
+    font-weight: 800;
+    margin: 0 0 4px;
+    line-height: 1.3;
+    color: #0F172A;
+}
+
+.ab-map-popup__meta {
+    font-size: 0.76rem;
+    color: #475569;
+    margin-bottom: 8px;
+    line-height: 1.45;
+}
+
+.ab-map-popup__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ab-map-popup__btn {
+    flex: 1 1 auto;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 6px 8px;
+    border-radius: 8px;
+    text-align: center;
+    text-decoration: none;
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #0F172A;
+    cursor: pointer;
+}
+
+.ab-map-popup__btn--primary {
+    background: #059669;
+    border-color: #059669;
+    color: #FFFFFF !important;
+}
+
+.venue-distance-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #059669;
+    background: rgba(16, 185, 129, 0.14);
+    border-radius: 999px;
+    padding: 2px 8px;
+}
+
+@media (max-width: 767.98px) {
+    .pitch-radar-stage {
+        height: 380px;
+    }
+    .radar-cmd-bar {
+        padding: 10px;
+        gap: 8px;
+    }
+    .radar-search-inline {
+        flex: 1 1 100%;
+        height: 42px;
+    }
+    .radar-select-pill {
+        flex: 1 1 46%;
+        max-width: none;
+        height: 42px !important;
+        min-height: 42px !important;
+        max-height: 42px !important;
+        line-height: 40px !important;
+    }
+    .radar-segment-group {
+        height: 42px;
+        flex: 1 1 100%;
+        justify-content: space-between;
+    }
+    .radar-seg-btn {
+        flex: 1 1 auto;
+        height: 36px;
+        font-size: 0.78rem;
+    }
+    .radar-icon-btn {
+        width: 42px;
+        height: 42px;
+    }
+    .radar-zoom-btn {
+        width: 40px;
+        height: 40px;
+    }
+    .radar-cmd-tools {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+    }
+}

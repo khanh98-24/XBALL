@@ -1,0 +1,30 @@
+@model string?
+@{
+    var styles = AloBall.Web.Models.PlayStyleCatalog.Parse(Model);
+}
+@if (styles.Any())
+{
+    <span class="fc27-ps-cluster" aria-label="PlayStyles">
+        @foreach (var s in styles)
+        {
+            var fullTitle = $"{s.Definition.NameVi} ({s.Definition.NameEn}){(s.IsPlus ? " · PlayStyle+" : "")}";
+            <span class="fc27-ps-item"
+                  data-ps-code="@s.Definition.Code"
+                  data-ps-name-vi="@s.Definition.NameVi"
+                  data-ps-name-en="@s.Definition.NameEn"
+                  data-ps-cat="@s.Definition.Category"
+                  data-ps-desc="@s.Definition.DescriptionVi"
+                  data-ps-plus-desc="@s.Definition.PlusDescriptionVi"
+                  data-ps-source="@s.Definition.SourceGames"
+                  data-ps-plus="@(s.IsPlus ? "1" : "0")"
+                  title="@fullTitle">
+                <span class="fc27-ps-diamond @(s.IsPlus ? "fc27-ps-gold" : "fc27-ps-cyan")">
+                    <svg viewBox="0 0 24 24" class="fc27-ps-icon" aria-hidden="true">
+                        <path d="@s.Definition.SvgPath" fill="currentColor" />
+                    </svg>
+                </span>
+                <span class="fc27-ps-hover-tooltip">@fullTitle</span>
+            </span>
+        }
+    </span>
+}

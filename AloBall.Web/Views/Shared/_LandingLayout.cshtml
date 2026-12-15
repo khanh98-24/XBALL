@@ -1,0 +1,140 @@
+@inject AloBall.Web.Security.ISystemSettingsService SettingsService
+@{
+    var legal = await SettingsService.GetEffectiveSettingsAsync();
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<script>(function(){var t=localStorage.getItem('aloball-theme');if(!t)t='dark';document.documentElement.setAttribute('data-theme',t)})()</script>
+<head>
+    <meta charset="utf-8" />
+    <meta name="google-site-verification" content="-Wpun908RRJZ5yIvDFFUUW2pOR_T7dLRAJB-jdr0MnM" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    @{
+        var seoTitle = $"Xball — {ViewData["Title"] ?? "Đội Bóng Trong Mơ"}";
+        var seoDescription = ViewData["Description"]?.ToString()
+            ?? "Nền tảng quản lý đội bóng phủi: điểm danh qua Zalo, chia tiền sân bằng VietQR, cáp kèo cân trình và tạo Miniface cho từng cầu thủ.";
+    }
+    <title>@seoTitle</title>
+    <meta name="description" content="@seoDescription" />
+    <link rel="canonical" href="https://xball.vn/" />
+    <meta name="theme-color" content="#05080B" />
+    <meta property="og:site_name" content="Xball" />
+    <meta property="og:title" content="@seoTitle" />
+    <meta property="og:description" content="@seoDescription" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://xball.vn/" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:image" content="https://xball.vn/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="@seoTitle" />
+    <meta name="twitter:description" content="@seoDescription" />
+    <meta name="twitter:image" content="https://xball.vn/icon-512.png" />
+    <script type="application/ld+json">
+    {
+      "@@context": "https://schema.org",
+      "@@type": "WebSite",
+      "name": "Xball",
+      "alternateName": ["Xball", "Xball VN"],
+      "url": "https://xball.vn/",
+      "inLanguage": "vi-VN",
+      "description": "Nền tảng quản lý đội bóng phủi: điểm danh qua Zalo, chia tiền sân bằng VietQR, cáp kèo cân trình và tạo thẻ chỉ số cầu thủ Xball Pro."
+    }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="alternate icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/icon-192.png" asp-append-version="true" />
+    <link rel="manifest" href="~/manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
+</head>
+    <body class="lp">
+    <script>document.documentElement.classList.add('js')</script>
+    @if (legal.BannerEnabled && !string.IsNullOrWhiteSpace(legal.BannerText))
+    {
+        <div style="background:#064E3B;color:#ECFDF5;font-size:13px;font-weight:600;text-align:center;padding:8px 16px;border-bottom:1px solid rgba(110,231,183,.3);">
+            @legal.BannerText
+        </div>
+    }
+    <div class="lp-progressbar" aria-hidden="true"></div>
+    <a class="lp-skip" href="#main-content">Bỏ qua điều hướng</a>
+    <header class="lp-nav" id="lpNav">
+        <div class="lp-container lp-nav__bar">
+            <a class="lp-brand" asp-controller="Home" asp-action="Index" aria-label="Xball — trang chủ">
+                <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M16 2 4 6.5V15c0 7.2 5 12.2 12 15 7-2.800 12-7.800 12-15V6.500z" fill="#064E3B"/><circle cx="16" cy="15.500" r="7" fill="#fff"/><path d="m16 11.500 3.300 2.400-1.300 3.900h-4l-1.300-3.900z" fill="#064E3B"/><path d="M16 11.500V8.800M19.300 13.900l2.600-.9M18 17.800l1.600 2.300M14 17.800l-1.600 2.300M12.700 13.900l-2.600-.9" stroke="#064E3B" stroke-width="1.200" stroke-linecap="round"/></svg>
+                <span>XBALL</span>
+            </a>
+            <button class="ab-theme-toggle" type="button" aria-label="Chuyển giao diện sáng/tối" title="Sáng / Tối">
+                <i data-lucide="sun" class="ab-theme-icon--light" aria-hidden="true"></i>
+                <i data-lucide="moon" class="ab-theme-icon--dark" aria-hidden="true"></i>
+            </button>
+            <nav class="lp-nav__links" aria-label="Điều hướng chính">
+                <a href="/kham-pha">Khám phá</a>
+                <a href="/LoanMarket">Tìm kèo đá ké</a>
+                <a href="/Matchmaking">Cáp kèo đối</a>
+                <a href="/Contact">Đặt sân</a>
+                <a href="#tinh-nang">Tính năng</a>
+            </nav>
+            <div class="lp-nav__cta">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a class="lp-btn lp-btn--ghost" href="/kham-pha">Khám phá</a>
+                    <a class="lp-btn lp-btn--pill" href="/Teams">Vào Đội của tôi →</a>
+                }
+                else
+                {
+                    <a class="lp-btn lp-btn--ghost" href="/Account/Login">Đăng nhập</a>
+                    <a class="lp-btn lp-btn--pill" href="/Account/Register">Vào sân miễn phí</a>
+                }
+            </div>
+            <button class="lp-burger" type="button" aria-controls="lpDrawer" aria-expanded="false" aria-label="Mở menu"><span></span><span></span><span></span></button>
+        </div>
+        <div class="lp-drawer" id="lpDrawer" hidden>
+            <a href="/LoanMarket"><i data-lucide="user-plus" aria-hidden="true"></i><span>Tìm kèo đá ké / Mượn quân</span></a>
+            <a href="/Matchmaking"><i data-lucide="users" aria-hidden="true"></i><span>Tìm đối giao lưu</span></a>
+            <a href="/Contact"><i data-lucide="map-pin" aria-hidden="true"></i><span>Danh bạ sân &amp; Trọng tài</span></a>
+            <a href="/kham-pha"><i data-lucide="compass" aria-hidden="true"></i><span>Khám phá sân chơi</span></a>
+            <a href="#tinh-nang">Tính năng</a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <a class="lp-btn lp-btn--ghost" href="/kham-pha">Khám phá</a>
+                <a class="lp-btn lp-btn--pill" href="/Teams">Vào Đội của tôi →</a>
+            }
+            else
+            {
+                <a class="lp-btn lp-btn--ghost" href="/Account/Login">Đăng nhập</a>
+                <a class="lp-btn lp-btn--pill" href="/Account/Register">Vào sân miễn phí</a>
+            }
+        </div>
+    </header>
+
+    <main id="main-content">@RenderBody()</main>
+
+    <footer class="lp-footer">
+        <div class="lp-container lp-footer__grid">
+            <div>
+                <a class="lp-brand lp-brand--light" asp-controller="Home" asp-action="Index"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M16 2 4 6.5V15c0 7.2 5 12.2 12 15 7-2.800 12-7.800 12-15V6.500z" fill="#064E3B"/><circle cx="16" cy="15.500" r="7" fill="#fff"/><path d="m16 11.500 3.300 2.400-1.300 3.900h-4l-1.300-3.900z" fill="#064E3B"/><path d="M16 11.500V8.800M19.300 13.900l2.600-.9M18 17.800l1.600 2.300M14 17.800l-1.600 2.300M12.700 13.900l-2.600-.9" stroke="#064E3B" stroke-width="1.200" stroke-linecap="round"/></svg><span>XBALL</span></a>
+                <p>Quản lý đội bóng phủi gọn trong một chạm.</p>
+            </div>
+            <nav aria-label="Liên kết nhanh">
+                <a asp-controller="LoanMarket" asp-action="Index">Tìm kèo đá ké / Mượn quân</a>
+                <a asp-controller="Matchmaking" asp-action="Index">Tìm đối giao lưu</a>
+                <a asp-controller="Home" asp-action="Explore">Khám phá đội &amp; kèo</a>
+                <a asp-controller="Contact" asp-action="Index">Đặt sân &amp; Trọng tài</a>
+                <a asp-controller="Home" asp-action="Terms">Điều khoản sử dụng</a>
+                <a asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a>
+                <a asp-controller="Home" asp-action="Disclaimer">Miễn trừ trách nhiệm</a>
+            </nav>
+        </div>
+        <div class="lp-container lp-footer__copy">
+            <div>© @DateTime.Now.Year Xball — @legal.EntityName · MST: @legal.TaxCode · @legal.Address</div>
+            <div class="small opacity-75 mt-1">@legal.RegistrationNotice · Hỗ trợ: @legal.SupportEmail · DPO: @legal.PrivacyEmail</div>
+        </div>
+    </footer>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="~/js/ab-icons.js" asp-append-version="true"></script>
+    <script src="~/js/landing.js" asp-append-version="true"></script>
+    <script src="~/js/landing-fx.js" asp-append-version="true" defer></script>
+</body>
+</html>

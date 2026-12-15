@@ -1,0 +1,311 @@
+@model AloBall.Web.Controllers.UserProfileViewModel
+@{ ViewData["Title"] = "Hồ sơ cá nhân"; }
+
+<div class="workspace-heading">
+    <div>
+        <span class="eyebrow">Tài khoản & Cầu thủ</span>
+        <h1>@(Model.IsSelf ? "Hồ sơ cá nhân" : $"Quản lý hồ sơ: {Model.FullName}")</h1>
+        <p>Thông tin thi đấu, chân thuận, kinh nghiệm và khu vực hoạt động trên Xball.</p>
+    </div>
+</div>
+
+<form asp-action="Profile" method="post" class="arena-card editor-panel mx-auto" style="max-width:850px">
+    <input type="hidden" asp-for="UserId" />
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+    <section class="editor-section">
+        <h2>00. Ảnh đại diện &amp; Miniface AI</h2>
+        <p class="small text-muted mb-3">Tải lên ảnh chân dung có khuôn mặt thật — AI sẽ xác thực mặt thật, tách nền &amp; dựng Miniface sắc nét và tự đồng bộ sang tất cả hồ sơ cầu thủ của bạn.</p>
+        <div class="d-flex flex-wrap align-items-center gap-3 p-3 rounded-4 border" style="background: rgba(16,185,129,0.06);">
+            <div class="d-flex align-items-end justify-content-center rounded-4 overflow-hidden position-relative"
+                 style="width: 112px; height: 112px; background: linear-gradient(145deg, #FEF08A 0%, #EAB308 60%, #A16207 100%); border: 2px solid #FDE68A; box-shadow: 0 10px 24px -8px rgba(234,179,8,0.5); flex-shrink: 0;">
+                <img id="profileMiniFaceImg"
+                     src="@(Model.AvatarUrl ?? "")"
+                     alt="@Model.FullName"
+                     class="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "d-none" : "")"
+                     style="width: 108px; height: 108px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.38));" />
+                <div id="profileMiniFaceEmpty"
+                     class="w-100 h-100 d-flex align-items-center justify-content-center @(string.IsNullOrEmpty(Model.AvatarUrl) ? "" : "d-none")"
+                     style="color: #2A1A02; font-size: 46px;">
+                    <i data-lucide="user" aria-hidden="true"></i>
+                </div>
+            </div>
+            <div class="flex-grow-1" style="min-width: 220px;">
+                <div class="fw-bold mb-1">Miniface Cầu Thủ AI</div>
+                <div class="small text-muted mb-2" id="profileMiniFaceStatus">
+                    @(string.IsNullOrEmpty(Model.AvatarUrl)
+                        ? "Chưa có ảnh đại diện. Hãy tải ảnh chân dung có khuôn mặt thật để AI tạo Mini Face."
+                        : "Đã có ảnh đại diện Xball MiniFace. Bạn có thể tạo lại bất cứ lúc nào.")
+                </div>
+                <button type="button" class="btn btn-warning text-dark fw-bold btn-sm px-3 shadow-sm" id="btnOpenProfileMiniFace" style="min-height: 42px;">
+                    <i data-lucide="sparkles" class="me-1" aria-hidden="true"></i>Tải ảnh &amp; Tạo Miniface AI
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section class="editor-section">
+        <h2>01. Thông tin tài khoản</h2>
+        <div class="row g-3 mt-1">
+            <div class="col-md-6">
+                <label class="form-label text-muted">Địa chỉ Email</label>
+                <input type="text" class="form-control bg-light" value="@Model.Email" readonly disabled />
+                <small class="text-muted">Email định danh tài khoản, không thể thay đổi.</small>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="FullName" class="form-label">Họ và tên <span class="text-danger">*</span></label>
+                <input asp-for="FullName" class="form-control" required maxlength="100" />
+                <span asp-validation-for="FullName" class="text-danger"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="PhoneNumber" class="form-label">Số điện thoại</label>
+                <input asp-for="PhoneNumber" class="form-control" placeholder="09xxxxxxxx" maxlength="20" />
+                <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                <small class="text-muted">Riêng tư, không bao giờ hiển thị trên trang công khai.</small>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label text-muted">Trạng thái Onboarding</label>
+                <div>
+                    @if (Model.HasCompletedOnboarding)
+                    {
+                        <span class="badge bg-success py-2 px-3">Đã hoàn tất</span>
+                        @if (Model.OnboardingCompletedAt.HasValue)
+                        {
+                            <small class="text-muted ms-2">(@Model.OnboardingCompletedAt.Value.ToString("dd/MM/yyyy HH:mm"))</small>
+                        }
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark py-2 px-3">Chưa hoàn tất</span>
+                        <a asp-action="Onboarding" class="btn btn-sm btn-outline-success ms-2">Đi đến Onboarding</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="editor-section">
+        <h2>02. Thông số thi đấu</h2>
+        <p>Hồ sơ bóng đá giúp gợi ý chia đội tự động và kết nối bắt đối giao lưu.</p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="PreferredFoot" class="form-label">Chân thuận</label>
+                <select asp-for="PreferredFoot" class="form-select">
+                    <option value="">Chưa chọn</option>
+                    <option value="Phải">Chân Phải</option>
+                    <option value="Trái">Chân Trái</option>
+                    <option value="Hai chân">Hai chân (Thuận cả hai)</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="PrimaryPosition" class="form-label">Vị trí sở trường</label>
+                <select asp-for="PrimaryPosition" class="form-select">
+                    <option value="">Chưa xác định</option>
+                    <option value="Tiền đạo">Tiền đạo (FW)</option>
+                    <option value="Tiền vệ">Tiền vệ (MF)</option>
+                    <option value="Trung vệ">Trung vệ (CB)</option>
+                    <option value="Hậu vệ">Hậu vệ cánh (FB)</option>
+                    <option value="Thủ môn">Thủ môn (GK)</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Experience" class="form-label">Kinh nghiệm thi đấu</label>
+                <input asp-for="Experience" class="form-control" list="profileExpList" placeholder="VD: 3 năm, Bán chuyên..." maxlength="50" />
+                <datalist id="profileExpList">
+                    <option value="Dưới 1 năm"></option>
+                    <option value="1 - 3 năm"></option>
+                    <option value="3 - 5 năm"></option>
+                    <option value="Trên 5 năm"></option>
+                    <option value="Bán chuyên"></option>
+                </datalist>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Region" class="form-label">Khu vực sinh hoạt</label>
+                <input asp-for="Region" class="form-control" placeholder="VD: Cầu Giấy, Hà Nội" maxlength="100" />
+            </div>
+        </div>
+    </section>
+
+    <div class="editor-footer d-flex justify-content-between align-items-center">
+        <a asp-controller="Teams" asp-action="Index" class="btn btn-arena-outline">Quay lại</a>
+        <button type="submit" class="btn btn-arena-primary">Lưu thay đổi <i data-lucide="check" aria-hidden="true"></i></button>
+    </div>
+</form>
+
+@if (Model.IsSelf)
+{
+    <div class="arena-card editor-panel mx-auto mt-4" style="max-width:850px">
+        <section class="editor-section">
+            <h2>03. Xác thực Định danh &amp; An toàn Tài khoản</h2>
+            <p class="small text-muted">Tuân thủ Nghị định 147/2024/NĐ-CP (xác thực SĐT Việt Nam) và tiêu chuẩn bảo mật phiên đăng nhập.</p>
+
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 border h-100">
+                        <div class="fw-bold mb-1"><i data-lucide="mail-check" class="me-1" aria-hidden="true"></i> Trạng thái Email</div>
+                        @if (Model.EmailConfirmed)
+                        {
+                            <span class="badge bg-success mb-2">Đã xác thực</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark mb-2">Chưa xác thực</span>
+                            <form asp-action="ResendConfirmationEmail" method="post" class="mt-2">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Gửi lại email xác thực</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 border h-100">
+                        <div class="fw-bold mb-1"><i data-lucide="smartphone" class="me-1" aria-hidden="true"></i> Xác thực SĐT Việt Nam (OTP)</div>
+                        @if (Model.PhoneNumberConfirmed)
+                        {
+                            <span class="badge bg-success mb-2">Đã xác thực (@Model.PhoneNumber)</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary mb-2">Chưa xác thực OTP</span>
+                        }
+                        <form asp-action="RequestPhoneOtp" method="post" class="d-flex gap-2 mt-2">
+                            @Html.AntiForgeryToken()
+                            <input type="tel" name="phoneNumber" value="@Model.PhoneNumber" class="form-control form-control-sm" placeholder="09xxxxxxxx" required maxlength="20" />
+                            <button type="submit" class="btn btn-sm btn-outline-success text-nowrap">Gửi OTP</button>
+                        </form>
+                        <form asp-action="VerifyPhoneOtp" method="post" class="d-flex gap-2 mt-2">
+                            @Html.AntiForgeryToken()
+                            <input type="tel" name="phoneNumber" value="@Model.PhoneNumber" class="form-control form-control-sm" placeholder="SĐT" required maxlength="20" />
+                            <input type="text" name="otpCode" class="form-control form-control-sm" placeholder="Mã 6 số" required pattern="\d{6}" maxlength="6" />
+                            <button type="submit" class="btn btn-sm btn-success text-nowrap">Xác nhận</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="editor-section">
+            <h2>04. @(Model.HasPassword ? "Đổi mật khẩu" : "Thiết lập mật khẩu") &amp; Quản lý Phiên đăng nhập</h2>
+            @if (!Model.HasPassword)
+            {
+                <p class="small text-muted mb-2">
+                    Tài khoản của bạn được tạo nhanh qua <strong>Gmail OTP / Google</strong> và liên kết trực tiếp với email <code>@Model.Email</code>.
+                    Bạn có thể đặt thêm mật khẩu bên dưới để đăng nhập bằng cả <strong>Mật khẩu</strong> lẫn <strong>mã OTP Gmail</strong> bất cứ lúc nào.
+                </p>
+                <form asp-action="SetPassword" method="post" class="row g-3 mt-1">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Mật khẩu mới (≥ 8 ký tự)</label>
+                        <input type="password" name="NewPassword" class="form-control form-control-sm" autocomplete="new-password" minlength="8" required />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Xác nhận mật khẩu mới</label>
+                        <input type="password" name="ConfirmNewPassword" class="form-control form-control-sm" autocomplete="new-password" minlength="8" required />
+                    </div>
+                    <div class="col-12 d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-sm btn-arena-primary"><i data-lucide="key" class="me-1" aria-hidden="true"></i> Đặt mật khẩu cho tài khoản</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <form asp-action="ChangePassword" method="post" class="row g-3 mt-1">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mật khẩu hiện tại</label>
+                        <input type="password" name="CurrentPassword" class="form-control form-control-sm" autocomplete="current-password" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mật khẩu mới (≥ 8 ký tự)</label>
+                        <input type="password" name="NewPassword" class="form-control form-control-sm" autocomplete="new-password" minlength="8" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Xác nhận mật khẩu mới</label>
+                        <input type="password" name="ConfirmNewPassword" class="form-control form-control-sm" autocomplete="new-password" minlength="8" required />
+                    </div>
+                    <div class="col-12 d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-sm btn-arena-primary"><i data-lucide="key" class="me-1" aria-hidden="true"></i> Cập nhật mật khẩu</button>
+                    </div>
+                </form>
+            }
+            <form asp-action="SignOutAllDevices" method="post" class="mt-3">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-outline-warning"><i data-lucide="log-out" class="me-1" aria-hidden="true"></i> Đăng xuất khỏi tất cả thiết bị khác</button>
+            </form>
+        </section>
+
+        <section class="editor-section">
+            <h2>05. Quyền Chủ thể Dữ liệu Cá nhân (Luật 91/2025/QH15)</h2>
+            <p class="small text-muted">Bạn có quyền tải xuống toàn bộ dữ liệu cá nhân của mình dưới dạng JSON hoặc yêu cầu xóa/khử nhận dạng tài khoản bất cứ lúc nào.</p>
+
+            @if (Model.PolicyConsents.Any())
+            {
+                <div class="small text-muted mb-3">
+                    <strong>Lịch sử xác nhận Chính sách:</strong>
+                    @foreach (var c in Model.PolicyConsents.Take(3))
+                    {
+                        <span class="badge bg-light text-dark border me-1">v@c.PolicyVersion · @c.AcceptedAtUtc.ToString("dd/MM/yyyy HH:mm") UTC</span>
+                    }
+                </div>
+            }
+
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                <a asp-action="ExportPersonalData" class="btn btn-sm btn-outline-info">
+                    <i data-lucide="download" class="me-1" aria-hidden="true"></i> Tải xuống dữ liệu cá nhân (JSON)
+                </a>
+                <a asp-controller="Home" asp-action="Privacy" class="btn btn-sm btn-outline-secondary">Xem Chính sách Bảo vệ DLCN</a>
+            </div>
+
+            <details class="border border-danger-subtle rounded-3 p-3">
+                <summary class="text-danger fw-semibold small" style="cursor:pointer;">Xóa / Khử nhận dạng vĩnh viễn tài khoản</summary>
+                <p class="small text-muted mt-2 mb-2">Hành động này không thể hoàn tác. Email, số điện thoại, ảnh đại diện và thông tin cá nhân của bạn sẽ bị xóa/khử nhận dạng ngay lập tức theo Luật Bảo vệ dữ liệu cá nhân.</p>
+                <form asp-action="DeleteAccount" method="post" class="d-flex flex-wrap gap-2 align-items-center">
+                    @Html.AntiForgeryToken()
+                    <input type="password" name="confirmPassword" class="form-control form-control-sm" style="max-width:260px;" placeholder="Nhập mật khẩu để xác nhận xóa" required />
+                    <button type="submit" class="btn btn-sm btn-danger">Xác nhận xóa tài khoản</button>
+                </form>
+            </details>
+        </section>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var btn = document.getElementById('btnOpenProfileMiniFace');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                if (!window.XballMiniFace) return;
+                window.XballMiniFace.open({
+                    userId: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.UserId)),
+                    displayName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FullName)),
+                    posCode: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PrimaryPosition ?? "ST")),
+                    ovr: 84,
+                    onSaved: function (saved) {
+                        var img = document.getElementById('profileMiniFaceImg');
+                        var empty = document.getElementById('profileMiniFaceEmpty');
+                        var status = document.getElementById('profileMiniFaceStatus');
+                        if (img && saved.avatarUrl) {
+                            img.src = saved.avatarUrl;
+                            img.classList.remove('d-none');
+                        }
+                        if (empty) empty.classList.add('d-none');
+                        if (status) {
+                            status.textContent = '';
+                            var span = document.createElement('span');
+                            span.className = 'text-success fw-semibold';
+                            var icon = document.createElement('i');
+                            icon.setAttribute('data-lucide', 'check-circle');
+                            icon.className = 'me-1';
+                            icon.setAttribute('aria-hidden', 'true');
+                            span.appendChild(icon);
+                            span.appendChild(document.createTextNode(saved.message || 'Đã cập nhật ảnh Mini Face thành công!'));
+                            status.appendChild(span);
+                        }
+                    }
+                });
+            });
+        });
+    </script>
+}

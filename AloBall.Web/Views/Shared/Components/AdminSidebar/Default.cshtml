@@ -1,0 +1,216 @@
+@using AloBall.Web.Security
+@model AloBall.Web.ViewComponents.AdminSidebarViewModel
+@{
+    var role = Model.HighestRole;
+    var act = Model.ActiveAction;
+
+    bool canUsers = AdminRoles.CanManageUsers(role);
+    bool canTeams = AdminRoles.CanManageTeams(role);
+    bool canMod = AdminRoles.CanModerateContent(role);
+    bool canOps = AdminRoles.CanManageOperations(role);
+    bool canCoins = AdminRoles.CanManageCoins(role);
+    bool canSettings = AdminRoles.CanViewSettings(role);
+    bool canAudit = AdminRoles.CanViewAuditLogs(role);
+}
+
+<aside class="adm-sidebar" id="admSidebar" aria-label="Điều hướng Quản trị Xball">
+    <div class="adm-sidebar-top">
+        <a asp-controller="Admin" asp-action="Dashboard" class="adm-brand">
+            <span class="adm-brand-mark">AB</span>
+            <span class="adm-brand-copy">
+                <strong>XBALL <span class="adm-brand-pill">STUDIO</span></strong>
+                <small>Command Center</small>
+            </span>
+        </a>
+        <button type="button" class="adm-sidebar-close d-lg-none" id="admCloseSidebar" aria-label="Đóng menu">
+            <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <div class="adm-cmd-wrap">
+        <button type="button" class="adm-cmd-trigger" data-open-cmd>
+            <span><i data-lucide="search" class="me-2" aria-hidden="true"></i>Tìm nhanh / Lệnh...</span>
+            <kbd>Ctrl K</kbd>
+        </button>
+    </div>
+
+    <nav class="adm-nav" aria-label="Phân hệ quản trị">
+        <!-- 1. TỔNG QUAN -->
+        <div class="adm-nav-group">
+            <div class="adm-nav-label">TỔNG QUAN</div>
+            <a asp-controller="Admin" asp-action="Dashboard" class="adm-nav-item @(act == "Dashboard" ? "active" : "")">
+                <span><i data-lucide="layout-grid" class="me-2" aria-hidden="true"></i>Command Center</span>
+                @if (Model.TotalActionInboxCount > 0)
+                {
+                    <span class="adm-badge adm-badge-danger">@Model.TotalActionInboxCount</span>
+                }
+            </a>
+        </div>
+
+        <!-- 2. CỘNG ĐỒNG & PHÂN QUYỀN -->
+        <div class="adm-nav-group">
+            <div class="adm-nav-label">CỘNG ĐỒNG &amp; PHÂN QUYỀN</div>
+            @if (canUsers)
+            {
+                <a asp-controller="Admin" asp-action="Users" class="adm-nav-item @(act == "Users" ? "active" : "")">
+                    <span>Người dùng &amp; RBAC</span>
+                </a>
+            }
+            else
+            {
+                <span class="adm-nav-item is-locked" title="Yêu cầu quyền PlatformAdmin hoặc SuperAdmin">
+                    <span>Người dùng &amp; RBAC</span>
+                    <i data-lucide="lock" class="small" aria-hidden="true"></i>
+                </span>
+            }
+
+            @if (canTeams)
+            {
+                <a asp-controller="Admin" asp-action="Teams" class="adm-nav-item @(act == "Teams" ? "active" : "")">
+                    <span>CLB &amp; Gói Plus/Pro</span>
+                </a>
+            }
+            else
+            {
+                <span class="adm-nav-item is-locked" title="Yêu cầu quyền PlatformAdmin hoặc SuperAdmin">
+                    <span>CLB &amp; Gói Plus/Pro</span>
+                    <i data-lucide="lock" class="small" aria-hidden="true"></i>
+                </span>
+            }
+        </div>
+
+        <!-- 3. AN TOÀN & PHÁP LÝ VN -->
+        <div class="adm-nav-group">
+            <div class="adm-nav-label">AN TOÀN &amp; PHÁP LÝ (NĐ 147)</div>
+            @if (canMod)
+            {
+                <a asp-controller="Admin" asp-action="Moderation" class="adm-nav-item @(act == "Moderation" ? "active" : "")">
+                    <span><i data-lucide="shield-alert" class="me-2" aria-hidden="true"></i>Kiểm duyệt 24h &amp; Từ khóa</span>
+                    @if (Model.PendingReportsCount > 0)
+                    {
+                        <span class="adm-badge adm-badge-danger">@Model.PendingReportsCount</span>
+                    }
+                </a>
+                <a asp-controller="Admin" asp-action="Index" class="adm-nav-item @(act == "Index" ? "active" : "")">
+                    <span><i data-lucide="flag" class="me-2" aria-hidden="true"></i>Khiếu nại 1 sao &amp; Blacklist</span>
+                    @if (Model.PendingAppealsCount > 0)
+                    {
+                        <span class="adm-badge adm-badge-warning">@Model.PendingAppealsCount</span>
+                    }
+                </a>
+            }
+            else
+            {
+                <span class="adm-nav-item is-locked" title="Yêu cầu quyền ContentModerator trở lên">
+                    <span><i data-lucide="shield-alert" class="me-2" aria-hidden="true"></i>Kiểm duyệt 24h &amp; Từ khóa</span>
+                    <i data-lucide="lock" class="small" aria-hidden="true"></i>
+                </span>
+            }
+        </div>
+
+        <!-- 4. VẬN HÀNH & KINH TẾ -->
+        <div class="adm-nav-group">
+            <div class="adm-nav-label">VẬN HÀNH &amp; KINH TẾ</div>
+            @if (canOps)
+            {
+                <a asp-controller="Admin" asp-action="PitchBookingRequests" class="adm-nav-item @(act is "PitchBookingRequests" or "PitchBookingRequestDetails" ? "active" : "")">
+                    <span><i data-lucide="calendar-check" class="me-2" aria-hidden="true"></i>Đơn đặt sân</span>
+                    @if (Model.PendingPitchRequestsCount > 0)
+                    {
+                        <span class="adm-badge adm-badge-warning">@Model.PendingPitchRequestsCount</span>
+                    }
+                </a>
+                <a asp-controller="Admin" asp-action="PitchVenues" class="adm-nav-item @(act is "PitchVenues" or "CreatePitchVenue" or "EditPitchVenue" ? "active" : "")">
+                    <span>Danh bạ sân bóng</span>
+                </a>
+                <a asp-controller="Admin" asp-action="RefereeRequests" class="adm-nav-item @(act is "RefereeRequests" or "RefereeRequestDetails" ? "active" : "")">
+                    <span><i data-lucide="inbox" class="me-2" aria-hidden="true"></i>Đơn thuê trọng tài</span>
+                    @if (Model.PendingRefereeRequestsCount > 0)
+                    {
+                        <span class="adm-badge adm-badge-warning">@Model.PendingRefereeRequestsCount</span>
+                    }
+                </a>
+                <a asp-controller="Admin" asp-action="Referees" class="adm-nav-item @(act is "Referees" or "CreateReferee" or "EditReferee" ? "active" : "")">
+                    <span>Danh bạ trọng tài</span>
+                </a>
+            }
+            else
+            {
+                <span class="adm-nav-item is-locked" title="Yêu cầu quyền OperationsMod trở lên">
+                    <span>Sân bóng &amp; Trọng tài</span>
+                    <i data-lucide="lock" class="small" aria-hidden="true"></i>
+                </span>
+            }
+
+            @if (canCoins)
+            {
+                <a asp-controller="Admin" asp-action="CoinDistribution" class="adm-nav-item @(act == "CoinDistribution" ? "active" : "")">
+                    <span>Kho XB Coin</span>
+                </a>
+            }
+            else
+            {
+                <span class="adm-nav-item is-locked" title="Yêu cầu quyền PlatformAdmin hoặc SuperAdmin">
+                    <span>Kho XB Coin</span>
+                    <i data-lucide="lock" class="small" aria-hidden="true"></i>
+                </span>
+            }
+        </div>
+
+        <!-- 5. HỆ THỐNG NO-CODE -->
+        <div class="adm-nav-group">
+            <div class="adm-nav-label">HỆ THỐNG (NO-CODE)</div>
+            @if (canSettings)
+            {
+                <a asp-controller="Admin" asp-action="Settings" class="adm-nav-item @(act == "Settings" ? "active" : "")">
+                    <span><i data-lucide="sliders-horizontal" class="me-2" aria-hidden="true"></i>Cài đặt Động &amp; Pháp lý</span>
+                </a>
+            }
+            else
+            {
+                <span class="adm-nav-item is-locked" title="Yêu cầu quyền PlatformAdmin (xem) hoặc SuperAdmin (sửa)">
+                    <span><i data-lucide="sliders-horizontal" class="me-2" aria-hidden="true"></i>Cài đặt Động &amp; Pháp lý</span>
+                    <i data-lucide="lock" class="small" aria-hidden="true"></i>
+                </span>
+            }
+
+            @if (canAudit)
+            {
+                <a asp-controller="Admin" asp-action="AuditLogs" class="adm-nav-item @(act == "AuditLogs" ? "active" : "")">
+                    <span><i data-lucide="file-code" class="me-2" aria-hidden="true"></i>Nhật ký Kiểm toán</span>
+                </a>
+            }
+            else
+            {
+                <span class="adm-nav-item is-locked" title="Yêu cầu quyền PlatformAdmin hoặc SuperAdmin">
+                    <span><i data-lucide="file-code" class="me-2" aria-hidden="true"></i>Nhật ký Kiểm toán</span>
+                    <i data-lucide="lock" class="small" aria-hidden="true"></i>
+                </span>
+            }
+        </div>
+    </nav>
+
+    <div class="adm-sidebar-foot">
+        <div class="adm-health-box">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="text-muted">Hệ thống</span>
+                @if (Model.MaintenanceMode)
+                {
+                    <span class="adm-dot adm-dot-danger">Bảo trì</span>
+                }
+                else
+                {
+                    <span class="adm-dot adm-dot-live">Trực tuyến</span>
+                }
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="text-muted">Policy / SĐT</span>
+                <span class="font-monospace">@Model.PolicyVersion · @(Model.RequireVerifiedPhone ? "OTP On" : "Fallback")</span>
+            </div>
+        </div>
+        <div class="adm-role-chip mt-2">
+            <span class="adm-role-badge adm-role-@role.ToLowerInvariant()">@role</span>
+            <a asp-controller="Home" asp-action="Explore" class="text-decoration-none small">Về Web <i data-lucide="external-link" aria-hidden="true"></i></a>
+        </div>
+    </div>
+</aside>

@@ -1,0 +1,584 @@
+@model AloBall.Web.Data.Entities.Team
+@using AloBall.Web.Data.Entities
+@{
+    ViewData["Title"] = Model.Name + " · Không gian đội";
+    bool isManager = ViewBag.IsManager ?? false;
+    string activeTab = ViewBag.ActiveTab as string ?? "manage";
+    string currentUserId = ViewBag.CurrentUserId as string ?? "";
+    var upcoming = ViewBag.UpcomingSessions as List<AttendanceSession> ?? new();
+    var incoming = ViewBag.IncomingChallenges as List<MatchmakingPost> ?? new();
+    var outgoing = ViewBag.OutgoingChallenges as List<MatchmakingPost> ?? new();
+    var teamPolls = ViewBag.TeamPolls as List<TeamPoll> ?? new();
+    int unreadMsg = ViewBag.UnreadMessagesCount as int? ?? 0;
+    int pendingFinanceCount = ViewBag.PendingFinanceCount as int? ?? 0;
+    decimal pendingFinanceAmount = ViewBag.PendingFinanceAmount as decimal? ?? 0m;
+    int activePlayersCount = Model.Players.Count(p => p.IsActive);
+    int injuredOrLeaveCount = Model.Players.Count(p => p.IsActive && p.AvailabilityStatus != PlayerAvailabilityStatus.Available);
+    Guid? nextSessionId = ViewBag.NextSessionId as Guid?;
+    int nextAttendingCount = ViewBag.NextSessionAttendingCount as int? ?? 0;
+    int nextTargetSquad = ViewBag.NextSessionTargetSquad as int? ?? 14;
+    bool nextHasGk = ViewBag.NextSessionHasGk as bool? ?? true;
+    int nextUnvotedCount = ViewBag.NextSessionUnvotedCount as int? ?? 0;
+    string publicUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/doi/{Model.Slug}";
+    string bankSummary = !string.IsNullOrWhiteSpace(Model.BankCode) && !string.IsNullOrWhiteSpace(Model.AccountNumber)
+        ? $"{Model.BankCode} · ****{Model.AccountNumber[^Math.Min(4, Model.AccountNumber.Length)..]} ({Model.AccountHolderName})"
+        : "Chưa cấu hình";
+    var next = upcoming.FirstOrDefault();
+    var latestPoll = teamPolls.FirstOrDefault();
+    var myTeamRole = Model.Members.FirstOrDefault(m => m.UserId == currentUserId)?.Role;
+    string myRoleLabel = isManager
+        ? "Lãnh đội"
+        : myTeamRole == TeamRole.Treasurer
+            ? "Thủ quỹ"
+            : myTeamRole == TeamRole.Statistician
+                ? "Thống kê"
+                : "Thành viên";
+    string myRoleBadgeClass = isManager
+        ? "bg-success-subtle text-success border-success-subtle"
+        : myTeamRole == TeamRole.Treasurer
+            ? "bg-warning-subtle text-warning-emphasis border-warning-subtle"
+            : myTeamRole == TeamRole.Statistician
+                ? "bg-info-subtle text-info-emphasis border-info-subtle"
+                : "bg-secondary-subtle text-secondary";
+    var leaders = Model.Members.Where(m => m.Role is TeamRole.Owner or TeamRole.Manager).ToList();
+    var treasurers = Model.Members.Where(m => m.Role == TeamRole.Treasurer).ToList();
+    var statisticians = Model.Members.Where(m => m.Role == TeamRole.Statistician).ToList();
+}
+
+<!-- Compact Team Header -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        <div class="club-logo flex-shrink-0" style="width:52px;height:52px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid rgba(255,255,255,0.2);">
+            @if (!string.IsNullOrEmpty(Model.LogoUrl))
+            {
+                <img src="@Model.LogoUrl" alt="@Model.Name" style="width:100%;height:100%;object-fit:cover;" />
+            }
+            else
+            {
+                <span class="fw-bold text-dark">@Model.Name[..Math.Min(2, Model.Name.Length)]</span>
+            }
+        </div>
+        <div class="min-w-0">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h1 class="h4 fw-bold mb-0 text-truncate">@Model.Name</h1>
+                <span class="badge @myRoleBadgeClass border">@myRoleLabel</span>
+                @if (injuredOrLeaveCount > 0)
+                {
+                    <span class="badge bg-warning-subtle text-warning-emphasis border" style="font-size:11px;">@injuredOrLeaveCount chấn thương/nghỉ</span>
+                }
+            </div>
+            <div class="small text-muted">
+                @(Model.ActivityArea ?? "Chưa cập nhật") · @activePlayersCount cầu thủ · @Model.AverageRating.ToString("0.0")★
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div class="team-hub-switcher mb-0" role="tablist" aria-label="Phân khu chức năng đội bóng">
+            <button type="button" id="tabBtnManage" class="team-hub-tab @(activeTab == "manage" ? "active" : "")" onclick="switchTeamHubTab('manage')" role="tab" aria-selected="@(activeTab == "manage" ? "true" : "false")">
+                <i data-lucide="layout-grid" aria-hidden="true"></i> Quản lý đội
+            </button>
+            <button type="button" id="tabBtnInfo" class="team-hub-tab @(activeTab == "info" ? "active" : "")" onclick="switchTeamHubTab('info')" role="tab" aria-selected="@(activeTab == "info" ? "true" : "false")">
+                <i data-lucide="sliders-horizontal" aria-hidden="true"></i> Thông tin đội
+            </button>
+        </div>
+    </div>
+</div>
+
+@if (Model.IsRestrictedFromMatchmaking)
+{
+    <div class="alert alert-warning py-2 px-3 small mb-3">
+        <strong>Tạm ngưng bắt đối:</strong> @Model.MatchmakingRestrictionReason
+    </div>
+}
+
+<!-- =======================================================================
+     PHẦN 1: QUẢN LÝ ĐỘI (Tối giản 3 khối gọn trong 1 màn hình)
+     ======================================================================= -->
+<div id="teamHubPanelManage" role="tabpanel" class="tab-pane @(activeTab == "manage" ? "show active" : "d-none")">
+
+    <!-- Khối 1: Buổi ra sân sắp tới (1 thanh hành động gọn) -->
+    <div class="arena-card p-3 mb-3">
+        @if (next != null)
+        {
+            var confirmedCount = next.Records.Count(r => r.Response == ResponseStatus.Attending || r.Actual == ActualStatus.Present);
+            int targetSquad = nextTargetSquad;
+            bool isShort = confirmedCount < targetSquad;
+            string pitchDisplay = string.IsNullOrEmpty(next.PitchName) ? (Model.HomePitch ?? "Chưa chốt sân") : next.PitchName;
+            string detailAbsUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/Attendance/Detail/{next.Id}";
+            string zaloRsvpMsg = $"[{Model.Name.ToUpperInvariant()}] ĐIỂM DANH {next.Title} · {next.SessionDateTime:HH:mm dd/MM} · {pitchDisplay} ({confirmedCount}/{targetSquad} quân): {detailAbsUrl}";
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="min-w-0">
+                    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                        <span class="eyebrow text-success">BUỔI SẮP TỚI</span>
+                        <span class="badge @(isShort ? "bg-warning text-dark" : "bg-success")">@confirmedCount/@targetSquad quân</span>
+                        @if (!nextHasGk)
+                        {
+                            <span class="badge bg-danger">Thiếu thủ môn</span>
+                        }
+                    </div>
+                    <div class="fw-bold">@next.Title · <span class="text-muted fw-normal">@next.SessionDateTime.ToString("HH:mm dd/MM") · @pitchDisplay</span></div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Attendance" asp-action="Detail" asp-route-id="@next.Id" class="btn btn-arena-primary btn-sm fw-bold">
+                        <i data-lucide="check-square" class="me-1" aria-hidden="true"></i> Điểm danh (@nextUnvotedCount chưa báo)
+                    </a>
+                    <button type="button" class="btn btn-arena-outline btn-sm js-copy-workspace-zalo" data-zalo-text="@zaloRsvpMsg">
+                        <i data-lucide="copy" class="me-1" aria-hidden="true"></i> Copy Zalo
+                    </button>
+                    @if (isManager && (isShort || !nextHasGk))
+                    {
+                        <a asp-controller="LoanMarket" asp-action="Index" asp-route-tab="teams" asp-route-openRecruit="1" asp-route-teamId="@Model.Id" class="btn btn-sos-quick btn-sm">
+                            <i data-lucide="zap" class="me-1" aria-hidden="true"></i> Gọi SOS
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <span class="eyebrow">LỊCH RA SÂN</span>
+                    <div class="fw-bold">Chưa có buổi sinh hoạt sắp tới</div>
+                </div>
+                <a asp-controller="Attendance" asp-action="Sessions" asp-route-teamId="@Model.Id" class="btn btn-arena-primary btn-sm">
+                    @(isManager ? "Lên lịch ngay" : "Xem lịch sinh hoạt") <i data-lucide="arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+        }
+    </div>
+
+    <!-- Khối 2: 6 chức năng cốt lõi gọn gàng (3x2) -->
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-md-4">
+            <a asp-controller="Attendance" asp-action="Sessions" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i data-lucide="calendar-check" class="text-success flex-shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                        <div class="fw-bold small text-truncate">Điểm danh &amp; Lịch</div>
+                        <div class="text-muted" style="font-size:11px;">@upcoming.Count buổi sắp tới</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" class="text-muted flex-shrink-0" aria-hidden="true"></i>
+            </a>
+        </div>
+        <div class="col-6 col-md-4">
+            <a asp-action="Players" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i data-lucide="users" class="text-primary flex-shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                        <div class="fw-bold small text-truncate">Cầu thủ &amp; Mã mời</div>
+                        <div class="text-muted" style="font-size:11px;">@activePlayersCount cầu thủ</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" class="text-muted flex-shrink-0" aria-hidden="true"></i>
+            </a>
+        </div>
+        <div class="col-6 col-md-4">
+            <a asp-controller="Matches" asp-action="Index" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i data-lucide="trophy" class="text-warning flex-shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                        <div class="fw-bold small text-truncate">Trận đấu &amp; Thống kê</div>
+                        <div class="text-muted" style="font-size:11px;">Tỉ số · MOTM · Đội hình</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" class="text-muted flex-shrink-0" aria-hidden="true"></i>
+            </a>
+        </div>
+        <div class="col-6 col-md-4">
+            <a asp-controller="Finance" asp-action="TeamReport" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i data-lucide="wallet" class="text-success flex-shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                        <div class="fw-bold small text-truncate">Quỹ &amp; VietQR</div>
+                        <div class="@(pendingFinanceCount > 0 ? "text-warning fw-semibold" : "text-muted")" style="font-size:11px;">@(pendingFinanceCount > 0 ? $"{pendingFinanceAmount:N0}đ chưa thu" : "Đủ 100%")</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" class="text-muted flex-shrink-0" aria-hidden="true"></i>
+            </a>
+        </div>
+        <div class="col-6 col-md-4">
+            <a asp-controller="FireKeeping" asp-action="Index" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i data-lucide="flame" class="text-danger flex-shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                        <div class="fw-bold small text-truncate">Giữ Lửa &amp; AB</div>
+                        <div class="text-muted" style="font-size:11px;">Chuyên cần &amp; Cúp tháng</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" class="text-muted flex-shrink-0" aria-hidden="true"></i>
+            </a>
+        </div>
+        <div class="col-6 col-md-4">
+            <a asp-action="Messages" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i data-lucide="message-square" class="text-info flex-shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                        <div class="fw-bold small text-truncate">Hộp thư nội bộ</div>
+                        <div class="@(unreadMsg > 0 ? "text-danger fw-semibold" : "text-muted")" style="font-size:11px;">@(unreadMsg > 0 ? $"{unreadMsg} tin chưa đọc" : "Chat & Thông báo")</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" class="text-muted flex-shrink-0" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- Khối 3: Bình chọn nhanh & Lời mời giao lưu (2 cột gọn) -->
+    <div class="row g-3" id="teamPollsSection">
+        @Html.AntiForgeryToken()
+        <div class="col-lg-6">
+            <div class="arena-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold small">Bình chọn nhanh trong đội</span>
+                    @if (isManager)
+                    {
+                        <button type="button" class="btn btn-sm btn-arena-outline py-0 px-2" data-bs-toggle="modal" data-bs-target="#createTeamPollModal">
+                            + Tạo
+                        </button>
+                    }
+                </div>
+                <div id="teamPollsGrid">
+                    @if (latestPoll == null)
+                    {
+                        <div id="teamPollsEmpty" class="small text-muted">Chưa có bình chọn nào.</div>
+                    }
+                    else
+                    {
+                        int totalVotes = latestPoll.Votes.Count;
+                        Guid? myOptionId = latestPoll.Votes.FirstOrDefault(v => v.VoterUserId == currentUserId)?.OptionId;
+                        <div id="poll-card-@latestPoll.Id">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <span class="small fw-semibold">@latestPoll.Question</span>
+                                <span class="badge @(latestPoll.IsClosed ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success")" id="poll-status-@latestPoll.Id">
+                                    @(latestPoll.IsClosed ? "Đã đóng" : "Đang mở")
+                                </span>
+                            </div>
+                            <div class="d-flex flex-column gap-2" id="poll-options-@latestPoll.Id">
+                                @foreach (var opt in latestPoll.Options.OrderBy(o => o.DisplayOrder))
+                                {
+                                    int cnt = latestPoll.Votes.Count(v => v.OptionId == opt.Id);
+                                    int pct = totalVotes > 0 ? (int)Math.Round(cnt * 100.0 / totalVotes) : 0;
+                                    bool isMine = myOptionId == opt.Id;
+                                    <button type="button"
+                                            class="poll-option-btn @(isMine ? "is-mine" : "")"
+                                            @(latestPoll.IsClosed ? "disabled" : "")
+                                            onclick="voteTeamPoll('@latestPoll.Id', '@opt.Id')">
+                                        <span class="poll-option-fill" style="width: @pct%;"></span>
+                                        <span class="poll-option-content small">
+                                            <span class="fw-semibold">@opt.Label</span>
+                                            <span class="text-muted fw-bold text-nowrap">@cnt (@pct%)</span>
+                                        </span>
+                                    </button>
+                                }
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+                                <span id="poll-total-@latestPoll.Id">@totalVotes lượt chọn</span>
+                                @if (isManager && !latestPoll.IsClosed)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="closeTeamPoll('@latestPoll.Id')">Đóng</button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="arena-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold small">Lời mời giao lưu (@incoming.Count chờ)</span>
+                    <a asp-controller="Matchmaking" asp-action="Index" class="small text-decoration-none">Tìm đối ↗</a>
+                </div>
+                @if (!incoming.Any() && !outgoing.Any())
+                {
+                    <div class="small text-muted">Chưa có lời mời giao lưu nào đang chờ.</div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var invitation in incoming.Take(3))
+                        {
+                            <div class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom">
+                                <div class="small">
+                                    <strong>@invitation.Team.Name</strong>
+                                    <span class="text-muted ms-1">@invitation.MatchDate.ToString("dd/MM") · @invitation.StartTime.ToString(@"hh\:mm")</span>
+                                </div>
+                                <a asp-controller="Matchmaking" asp-action="Details" asp-route-id="@invitation.Id" class="btn btn-arena-outline btn-sm py-0 px-2">Xem</a>
+                            </div>
+                        }
+                        @foreach (var invitation in outgoing.Take(2))
+                        {
+                            <div class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom">
+                                <div class="small">
+                                    <span class="badge bg-secondary-subtle text-secondary me-1">Đã gửi</span>
+                                    <strong>@invitation.TargetTeam?.Name</strong>
+                                </div>
+                                <a asp-controller="Matchmaking" asp-action="Details" asp-route-id="@invitation.Id" class="btn btn-arena-outline btn-sm py-0 px-2">Xem</a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =======================================================================
+     PHẦN 2: QUẢN LÝ THÔNG TIN ĐỘI (4 thẻ gọn)
+     ======================================================================= -->
+<div id="teamHubPanelInfo" role="tabpanel" class="tab-pane @(activeTab == "info" ? "show active" : "d-none")">
+    <div class="team-info-grid">
+        <article class="arena-card p-3">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <span class="eyebrow">HỒ SƠ &amp; SÂN NHÀ</span>
+                    <h3 class="h6 fw-bold mt-1 mb-0">@Model.Name</h3>
+                </div>
+                @if (isManager)
+                {
+                    <a asp-action="Edit" asp-route-id="@Model.Id" asp-fragment="basic" class="btn btn-sm btn-arena-outline py-0 px-2">Sửa</a>
+                }
+            </div>
+            <p class="small text-muted mb-2">@(string.IsNullOrWhiteSpace(Model.Description) ? "Chưa có giới thiệu." : Model.Description)</p>
+            <div class="small text-muted">
+                Sân nhà: <strong>@(Model.HomePitch ?? "Chưa đặt")</strong> · Khu vực: <strong>@(Model.ActivityArea ?? "Chưa cập nhật")</strong>
+            </div>
+        </article>
+
+        <article class="arena-card p-3">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <span class="eyebrow">TÀI KHOẢN VIETQR QUỸ ĐỘI</span>
+                    <h3 class="h6 fw-bold mt-1 mb-0">@bankSummary</h3>
+                </div>
+                @if (isManager)
+                {
+                    <a asp-action="Edit" asp-route-id="@Model.Id" asp-fragment="bank" class="btn btn-sm btn-arena-outline py-0 px-2">Cài đặt</a>
+                }
+            </div>
+            <p class="small text-muted mb-0">Dùng tự động tạo mã QR chia tiền sân và gộp công nợ cho thành viên.</p>
+        </article>
+
+        <article class="arena-card p-3">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <span class="eyebrow">TRANG CÔNG KHAI &amp; CHIA SẺ</span>
+                    <h3 class="h6 fw-bold mt-1 mb-0">@(Model.IsPublic ? "Đang công khai" : "Đang ẩn riêng tư")</h3>
+                </div>
+                @if (isManager)
+                {
+                    <a asp-action="Edit" asp-route-id="@Model.Id" asp-fragment="privacy" class="btn btn-sm btn-arena-outline py-0 px-2">Hiển thị</a>
+                }
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                @if (Model.IsPublic)
+                {
+                    <a asp-action="PublicProfile" asp-route-slug="@Model.Slug" class="btn btn-sm btn-arena-primary">Xem trang công khai</a>
+                }
+                <button type="button" class="btn btn-sm btn-arena-outline" onclick="copyPublicTeamLink('@publicUrl', this)">
+                    <i data-lucide="copy" class="me-1" aria-hidden="true"></i> Copy link CLB
+                </button>
+            </div>
+        </article>
+
+        <article class="arena-card p-3">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <span class="eyebrow">BAN CÁN SỰ &amp; THÀNH TÍCH</span>
+                    <h3 class="h6 fw-bold mt-1 mb-0">@leaders.Count lãnh đội · @treasurers.Count thủ quỹ · @statisticians.Count thống kê · @Model.Achievements.Count thành tích</h3>
+                </div>
+                <a asp-action="Players" asp-route-teamId="@Model.Id" class="btn btn-sm btn-arena-outline py-0 px-2">Phân công</a>
+            </div>
+            <div class="small text-muted d-flex flex-column gap-1">
+                <div><strong class="text-body">Lãnh đội:</strong> @(leaders.Any() ? string.Join(", ", leaders.Select(m => m.User?.FullName ?? m.User?.UserName ?? "Thành viên").Take(3)) : "Chưa có")</div>
+                <div><strong class="text-body">Thủ quỹ:</strong> @(treasurers.Any() ? string.Join(", ", treasurers.Select(m => m.User?.FullName ?? m.User?.UserName ?? "Thành viên").Take(3)) : "Chưa phân công")</div>
+                <div><strong class="text-body">Thống kê:</strong> @(statisticians.Any() ? string.Join(", ", statisticians.Select(m => m.User?.FullName ?? m.User?.UserName ?? "Thành viên").Take(3)) : "Chưa phân công")</div>
+            </div>
+        </article>
+    </div>
+</div>
+
+@if (isManager)
+{
+    <div class="modal fade" id="createTeamPollModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Tạo bình chọn nhanh cho @Model.Name</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form id="createTeamPollForm" onsubmit="submitCreateTeamPoll(event)">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="teamId" value="@Model.Id" />
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Câu hỏi bình chọn <span class="text-danger">*</span></label>
+                            <input type="text" name="question" class="form-control" required maxlength="200" placeholder="VD: Tuần này đá sân nào / Tăng 2 ăn gì?" />
+                        </div>
+                        <label class="form-label small fw-bold">Các lựa chọn (ít nhất 2) <span class="text-danger">*</span></label>
+                        <div class="d-flex flex-column gap-2">
+                            <input type="text" name="options" class="form-control form-control-sm" required maxlength="120" placeholder="Lựa chọn 1" />
+                            <input type="text" name="options" class="form-control form-control-sm" required maxlength="120" placeholder="Lựa chọn 2" />
+                            <input type="text" name="options" class="form-control form-control-sm" maxlength="120" placeholder="Lựa chọn 3 (tùy chọn)" />
+                            <input type="text" name="options" class="form-control form-control-sm" maxlength="120" placeholder="Lựa chọn 4 (tùy chọn)" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-arena-outline" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-arena-primary fw-bold">Đăng bình chọn</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.js-copy-workspace-zalo').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var text = btn.getAttribute('data-zalo-text') || '';
+                if (!text) return;
+                (window.aloballCopyText ? window.aloballCopyText(text) : navigator.clipboard.writeText(text)).then(function () {
+                    var prev = btn.innerHTML;
+                    btn.innerHTML = '<i data-lucide="check-check" aria-hidden="true"></i> Đã copy!';
+                    setTimeout(function () { btn.innerHTML = prev; }, 2000);
+                });
+            });
+        });
+
+        function switchTeamHubTab(tab) {
+            const isInfo = tab === 'info';
+            const managePanel = document.getElementById('teamHubPanelManage');
+            const infoPanel = document.getElementById('teamHubPanelInfo');
+            const btnManage = document.getElementById('tabBtnManage');
+            const btnInfo = document.getElementById('tabBtnInfo');
+            if (managePanel) {
+                managePanel.classList.toggle('d-none', isInfo);
+                managePanel.classList.toggle('show', !isInfo);
+                managePanel.classList.toggle('active', !isInfo);
+            }
+            if (infoPanel) {
+                infoPanel.classList.toggle('d-none', !isInfo);
+                infoPanel.classList.toggle('show', isInfo);
+                infoPanel.classList.toggle('active', isInfo);
+            }
+            if (btnManage) btnManage.classList.toggle('active', !isInfo);
+            if (btnInfo) btnInfo.classList.toggle('active', isInfo);
+            if (window.history && window.history.replaceState) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', tab);
+                window.history.replaceState({}, '', url.toString());
+            }
+        }
+
+        function copyPublicTeamLink(url, btn) {
+            (window.aloballCopyText ? window.aloballCopyText(url) : navigator.clipboard.writeText(url)).then(function () {
+                if (btn) {
+                    const prev = btn.innerHTML;
+                    btn.textContent = 'Đã copy link!';
+                    setTimeout(function () { btn.innerHTML = prev; }, 2000);
+                }
+            });
+        }
+
+        function getPollCsrf() {
+            return document.querySelector('#teamPollsSection input[name="__RequestVerificationToken"]')?.value
+                || document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        }
+
+        function escHtml(s) {
+            return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        async function voteTeamPoll(pollId, optionId) {
+            const fd = new FormData();
+            fd.append('__RequestVerificationToken', getPollCsrf());
+            fd.append('pollId', pollId);
+            fd.append('optionId', optionId);
+            const resp = await fetch('/Teams/VotePoll', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                const optContainer = document.getElementById(`poll-options-${pollId}`);
+                const totalEl = document.getElementById(`poll-total-${pollId}`);
+                if (optContainer && Array.isArray(json.options)) {
+                    optContainer.innerHTML = json.options.map(o => `
+                        <button type="button" class="poll-option-btn ${o.isMine ? 'is-mine' : ''}" onclick="voteTeamPoll('${pollId}', '${o.id}')">
+                            <span class="poll-option-fill" style="width: ${o.pct}%;"></span>
+                            <span class="poll-option-content small">
+                                <span class="fw-semibold">${escHtml(o.label)}</span>
+                                <span class="text-muted fw-bold text-nowrap">${o.votes} (${o.pct}%)</span>
+                            </span>
+                        </button>`).join('');
+                }
+                if (totalEl) totalEl.textContent = `${json.totalVotes} lượt chọn`;
+                if (window.XballRealtime) window.XballRealtime.showToast('Đã bình chọn', json.message || 'Đã lưu lựa chọn!', { variant: 'success', delay: 3000 });
+            }
+        }
+
+        async function closeTeamPoll(pollId) {
+            const fd = new FormData();
+            fd.append('__RequestVerificationToken', getPollCsrf());
+            fd.append('pollId', pollId);
+            const resp = await fetch('/Teams/ClosePoll', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            });
+            if (resp.ok) {
+                const st = document.getElementById(`poll-status-${pollId}`);
+                if (st) { st.className = 'badge bg-secondary-subtle text-secondary'; st.textContent = 'Đã đóng'; }
+                const opts = document.getElementById(`poll-options-${pollId}`);
+                if (opts) opts.querySelectorAll('button').forEach(b => b.disabled = true);
+            }
+        }
+
+        async function submitCreateTeamPoll(e) {
+            e.preventDefault();
+            const form = e.target;
+            const resp = await fetch('/Teams/CreatePoll', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: new FormData(form)
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                const grid = document.getElementById('teamPollsGrid');
+                if (grid) {
+                    const optsHtml = (json.options || []).map(o => `
+                        <button type="button" class="poll-option-btn" onclick="voteTeamPoll('${json.pollId}', '${o.id}')">
+                            <span class="poll-option-fill" style="width: 0%;"></span>
+                            <span class="poll-option-content small">
+                                <span class="fw-semibold">${escHtml(o.label)}</span>
+                                <span class="text-muted fw-bold text-nowrap">0 (0%)</span>
+                            </span>
+                        </button>`).join('');
+                    grid.innerHTML = `
+                        <div id="poll-card-${json.pollId}">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <span class="small fw-semibold">${escHtml(json.question)}</span>
+                                <span class="badge bg-success-subtle text-success" id="poll-status-${json.pollId}">Đang mở</span>
+                            </div>
+                            <div class="d-flex flex-column gap-2" id="poll-options-${json.pollId}">${optsHtml}</div>
+                            <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+                                <span id="poll-total-${json.pollId}">0 lượt chọn</span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="closeTeamPoll('${json.pollId}')">Đóng</button>
+                            </div>
+                        </div>`;
+                }
+                form.reset();
+                const modalEl = document.getElementById('createTeamPollModal');
+                if (modalEl && window.bootstrap) bootstrap.Modal.getInstance(modalEl)?.hide();
+                if (window.XballRealtime) window.XballRealtime.showToast('Đã đăng bình chọn', json.message || 'Thành công!', { variant: 'success', delay: 3500 });
+            }
+        }
+    </script>
+}

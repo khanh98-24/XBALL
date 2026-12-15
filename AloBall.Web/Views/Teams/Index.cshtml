@@ -1,0 +1,243 @@
+@model IEnumerable<AloBall.Web.Data.Entities.TeamMember>
+@using AloBall.Web.Data.Entities
+@using AloBall.Web.Models
+@{
+    ViewData["Title"] = "Đội của tôi";
+    var playerCounts = ViewBag.TeamPlayerCounts as Dictionary<Guid, int> ?? new();
+    var nextSessions = ViewBag.TeamNextSessions as Dictionary<Guid, AttendanceSession> ?? new();
+    var pendingChallenges = ViewBag.TeamPendingChallenges as Dictionary<Guid, int> ?? new();
+    var safeLogos = ViewBag.TeamSafeLogos as Dictionary<Guid, string?> ?? new();
+    var personalSchedule = ViewBag.PersonalSchedule as List<PersonalScheduleItemDto> ?? new();
+    int conflictCount = ViewBag.ConflictCount as int? ?? 0;
+    bool canCreateTeam = ViewBag.CanCreateTeam as bool? ?? true;
+    var zaloCalendarSummary = PersonalScheduleItemDto.BuildZaloSummary(personalSchedule);
+    var membershipsList = Model.ToList();
+}
+
+<div class="page-heading">
+    <div>
+        <span class="heading-index">MY CLUBHOUSE / 02</span>
+        <h1>Những người cùng sân.</h1>
+        <p>Chọn đội để quản lý, theo dõi lịch thi đấu nhiều đội và chia tiền sân VietQR trong 1 chạm.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button type="button" class="btn btn-arena-outline" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal">
+            <i data-lucide="qr-code" class="text-success" aria-hidden="true"></i> Chia tiền VietQR
+        </button>
+        <button type="button" class="btn btn-arena-outline" data-bs-toggle="collapse" data-bs-target="#joinByInviteCollapse" aria-expanded="false">
+            <i data-lucide="key" aria-hidden="true"></i> Vào đội bằng mã mời
+        </button>
+        @if (canCreateTeam)
+        {
+            <a asp-action="Create" class="btn btn-arena-primary">Tạo đội mới <i data-lucide="plus" aria-hidden="true"></i></a>
+        }
+    </div>
+</div>
+
+<!-- Spond / TeamSnap Style Join-by-Invite-Code Quick Bar -->
+<div class="collapse mb-4" id="joinByInviteCollapse">
+    <div class="arena-card p-3 p-md-4 join-invite-panel">
+        <form asp-action="JoinByInviteCode" method="post" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-12 col-md-8">
+                <label class="form-label fw-bold small mb-1" for="joinInviteCodeInput">
+                    Nhập mã mời cầu thủ hoặc dán link CLB từ Đội trưởng
+                </label>
+                <input id="joinInviteCodeInput" name="inviteCode" class="form-control" placeholder="VD: a1b2c3d4e5f6 hoặc dán link /doi/fc-cau-giay..." required />
+            </div>
+            <div class="col-12 col-md-4">
+                <button type="submit" class="btn btn-arena-primary w-100">
+                    <i data-lucide="log-in" class="me-1" aria-hidden="true"></i> Gia nhập đội ngay
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@await Component.InvokeAsync("FlashDealsBanner")
+
+@if (personalSchedule.Any())
+{
+    <section class="ab-my-calendar" aria-label="Lịch ra sân cá nhân hợp nhất">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <div class="small fw-bold text-success text-uppercase" style="letter-spacing:.08em;">
+                    Lịch ra sân cá nhân hợp nhất
+                </div>
+                <div class="small text-muted">Gộp lịch từ tất cả các đội bạn đang chơi &amp; kèo đá ké đã chốt — tự cảnh báo khi trùng giờ.</div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if (conflictCount > 0)
+                {
+                    <span class="badge bg-warning text-dark fw-bold">
+                        Phát hiện trùng lịch!
+                    </span>
+                }
+                <button type="button" class="btn btn-sm btn-outline-success js-copy-quick-zalo" data-zalo-text="@zaloCalendarSummary" data-toast="Đã copy lịch ra sân tuần này gửi Zalo!">
+                    <i data-lucide="clipboard-check" class="me-1" aria-hidden="true"></i>Copy lịch Zalo
+                </button>
+                <a asp-action="ExportPersonalCalendarIcs" class="btn btn-sm btn-arena-outline" title="Thêm toàn bộ lịch vào Google Calendar / Apple Calendar với nhắc lịch trước 60 phút">
+                    <i data-lucide="calendar-plus" class="me-1" aria-hidden="true"></i>Lưu lịch ĐT (.ics)
+                </a>
+                <a asp-controller="LoanMarket" asp-action="Index" class="btn btn-sm btn-arena-outline">
+                    <i data-lucide="user-plus" class="me-1" aria-hidden="true"></i>Tìm thêm kèo đá ké
+                </a>
+            </div>
+        </div>
+        <div class="d-flex flex-column gap-2">
+            @foreach (var item in personalSchedule)
+            {
+                <a href="@item.TargetUrl" class="ab-cal-row @(item.HasConflict ? "is-conflict" : "")">
+                    <div class="d-flex align-items-center gap-3 min-w-0">
+                        <div class="text-center px-2 py-1 rounded-3 flex-shrink-0" style="background:rgba(16,185,129,0.16);min-width:66px;">
+                            <div class="fw-bold small text-success">@item.StartAt.ToString("dd/MM")</div>
+                            <div class="small fw-semibold">@item.StartAt.ToString("HH:mm")</div>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="badge bg-@item.BadgeTone @(item.BadgeTone == "warning" ? "text-dark" : "")">@item.SourceType</span>
+                                <strong class="text-truncate">@item.TeamName</strong>
+                                <span class="small text-muted">· @item.Title</span>
+                            </div>
+                            <div class="small text-muted">
+                                @item.Location
+                                @if (item.HasConflict && !string.IsNullOrWhiteSpace(item.ConflictNote))
+                                {
+                                    <span class="ms-2 text-warning fw-semibold"><i data-lucide="alert-triangle" class="me-1" aria-hidden="true"></i>@item.ConflictNote</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="text-muted flex-shrink-0" aria-hidden="true"></i>
+                </a>
+            }
+        </div>
+    </section>
+}
+
+@if (!Model.Any())
+{
+    <div class="empty-state">
+        <i data-lucide="shield-plus" aria-hidden="true"></i>
+        <h3>Đội bóng đầu tiên đang chờ bạn</h3>
+        <p>Tạo CLB riêng cho lớp/nhóm bạn, nhập mã mời từ Đội trưởng, hoặc đi đá ké ngay tối nay mà không cần lập đội.</p>
+        <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+            <a asp-controller="LoanMarket" asp-action="Index" class="btn btn-arena-primary"><i data-lucide="user-plus" class="me-1" aria-hidden="true"></i> Tìm kèo đá ké ngay</a>
+            @if (canCreateTeam)
+            {
+                <a asp-action="Create" class="btn btn-arena-outline">Tạo đội bóng mới</a>
+            }
+            <button type="button" class="btn btn-arena-outline" data-bs-toggle="collapse" data-bs-target="#joinByInviteCollapse">
+                <i data-lucide="key" class="me-1" aria-hidden="true"></i> Nhập mã mời CLB
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    @if (membershipsList.Count >= 2)
+    {
+        <div class="quick-filter-bar mb-3" role="group" aria-label="Lọc nhanh đội bóng của bạn">
+            <button type="button" class="qf-chip active js-team-role-filter" data-role="all">Tất cả (@membershipsList.Count đội)</button>
+            <button type="button" class="qf-chip js-team-role-filter" data-role="manage">Tôi quản lý (@membershipsList.Count(m => m.Role == TeamRole.Owner || m.Role == TeamRole.Manager))</button>
+            <button type="button" class="qf-chip js-team-role-filter" data-role="member">Thành viên (@membershipsList.Count(m => m.Role == TeamRole.Member))</button>
+        </div>
+    }
+    <div class="team-collection" id="abTeamCollection">
+        @foreach (var membership in membershipsList)
+        {
+            var team = membership.Team;
+            var isMgr = membership.Role == TeamRole.Owner || membership.Role == TeamRole.Manager;
+            var role = membership.Role == TeamRole.Owner ? "Chủ đội" : membership.Role == TeamRole.Manager ? "Lãnh đội" : "Thành viên";
+            int squadCount = playerCounts.GetValueOrDefault(team.Id, 0);
+            nextSessions.TryGetValue(team.Id, out var nextSession);
+            int challenges = pendingChallenges.GetValueOrDefault(team.Id, 0);
+            var safeLogo = safeLogos.TryGetValue(team.Id, out var resolvedLogo) ? resolvedLogo : team.LogoUrl;
+
+            <article class="team-pass js-team-pass-card" data-role-group="@(isMgr ? "manage" : "member")">
+                <div class="team-pass-cover">
+                    <div class="club-logo">
+                        @if (!string.IsNullOrEmpty(safeLogo))
+                        {
+                            <img src="@safeLogo" alt="@team.Name" data-monogram="@team.Name[..Math.Min(2, team.Name.Length)]" class="js-fallback-logo" />
+                        }
+                        else
+                        {
+                            @team.Name[..Math.Min(2, team.Name.Length)]
+                        }
+                    </div>
+                    <div class="flex-grow-1 min-w-0">
+                        <span class="eyebrow">@role @(membership.IsBtc ? "· Ban tổ chức" : "")</span>
+                        <h2 class="text-truncate">@team.Name</h2>
+                    </div>
+                    @if (challenges > 0)
+                    {
+                        <span class="badge bg-warning text-dark flex-shrink-0" title="Lời mời giao lưu chờ duyệt">
+                            @challenges kèo mới
+                        </span>
+                    }
+                </div>
+                <div class="team-pass-body">
+                    <div class="team-pass-facts">
+                        <div>
+                            <span>KHU VỰC</span>
+                            <strong>@(team.ActivityArea ?? "Chưa cập nhật")</strong>
+                        </div>
+                        <div>
+                            <span>QUÂN SỐ &amp; UY TÍN</span>
+                            <strong>@squadCount cầu thủ · <i data-lucide="star" class="text-warning" aria-hidden="true"></i> @team.AverageRating.ToString("0.0")</strong>
+                        </div>
+                        <div>
+                            <span>SÂN NHÀ</span>
+                            <strong>@(team.HomePitch ?? "Chưa cập nhật")</strong>
+                        </div>
+                        <div>
+                            <span>BUỔI ĐÁ GẦN NHẤT</span>
+                            @if (nextSession != null)
+                            {
+                                <strong class="text-success">@nextSession.SessionDateTime.ToString("dd/MM · HH:mm")</strong>
+                            }
+                            else
+                            {
+                                <strong class="text-muted">Chưa lên lịch</strong>
+                            }
+                        </div>
+                    </div>
+                    <div class="team-pass-actions">
+                        <a asp-action="Dashboard" asp-route-id="@team.Id" asp-route-tab="manage" class="btn btn-arena-primary flex-grow-1">
+                            Quản lý đội <i data-lucide="arrow-right" aria-hidden="true"></i>
+                        </a>
+                        <a asp-action="Dashboard" asp-route-id="@team.Id" asp-route-tab="info" class="btn btn-arena-outline" title="Thông tin &amp; Hồ sơ CLB">
+                            <i data-lucide="sliders-horizontal" aria-hidden="true"></i> <span class="d-none d-sm-inline">Thông tin</span>
+                        </a>
+                        @if (nextSession != null)
+                        {
+                            <a asp-controller="Attendance" asp-action="Detail" asp-route-id="@nextSession.Id" class="btn btn-arena-outline" title="Điểm danh 1 chạm buổi gần nhất">
+                                <i data-lucide="check-square" aria-hidden="true"></i>
+                            </a>
+                        }
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+}
+@section Scripts {
+    <script>
+        (function () {
+            var chips = document.querySelectorAll('.js-team-role-filter');
+            var cards = document.querySelectorAll('.js-team-pass-card');
+            chips.forEach(function (chip) {
+                chip.addEventListener('click', function () {
+                    chips.forEach(function (c) { c.classList.remove('active'); });
+                    chip.classList.add('active');
+                    var role = chip.getAttribute('data-role') || 'all';
+                    cards.forEach(function (card) {
+                        var show = role === 'all' || card.getAttribute('data-role-group') === role;
+                        card.classList.toggle('d-none', !show);
+                    });
+                });
+            });
+        })();
+    </script>
+}

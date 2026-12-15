@@ -1,0 +1,133 @@
+@model AloBall.Web.Models.PlayerProfileInput
+@{ ViewData["Title"] = Model.Id.HasValue ? "Chỉnh sửa cầu thủ" : "Thêm cầu thủ"; }
+@await Html.PartialAsync("_TeamNavigation", Model.TeamId)
+<div class="workspace-heading d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div><span class="eyebrow">Cầu thủ & áo đấu</span><h1>@ViewData["Title"]</h1><p>Nhập một lần, dùng cho đội hình, đặt áo và Giữ Lửa.</p></div>
+    @if (Model.Id.HasValue)
+    {
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-warning btn-sm fw-bold shadow-sm text-dark d-inline-flex align-items-center gap-1" onclick="openPlayerCardModal('@Model.Id.Value')">
+                <i data-lucide="id-card" aria-hidden="true"></i> Miniface
+            </button>
+            <a href="/cau-thu/@Model.Id.Value" class="btn btn-arena-outline btn-sm d-inline-flex align-items-center gap-1">
+                <i data-lucide="eye" aria-hidden="true"></i> Xem Hồ sơ công khai
+            </a>
+        </div>
+    }
+</div>
+<form method="post" class="arena-card editor-panel mx-auto" style="max-width:900px">
+    <input asp-for="Id" type="hidden" /><input asp-for="TeamId" type="hidden" />
+    <div asp-validation-summary="All" class="text-danger"></div>
+    @if (Model.Id.HasValue)
+    {
+        <section class="editor-section">
+            <h2>00. Ảnh đại diện Miniface AI</h2>
+            <p class="small text-muted mb-3">Tải ảnh có khuôn mặt thật của cầu thủ — AI sẽ kiểm tra mặt thật, tách nền &amp; dựng thành Miniface sắc nét.</p>
+            <div class="d-flex flex-wrap align-items-center gap-3 p-3 rounded-4 border" style="background: rgba(16,185,129,0.06);">
+                <div class="d-flex align-items-end justify-content-center rounded-4 overflow-hidden"
+                     style="width: 104px; height: 104px; background: linear-gradient(145deg, #FEF08A 0%, #EAB308 60%, #A16207 100%); border: 2px solid #FDE68A; flex-shrink: 0;">
+                    <img id="playerEditorMiniFaceImg"
+                         src="@(Model.PhotoUrl ?? "")"
+                         alt="@Model.FullName"
+                         class="@(string.IsNullOrEmpty(Model.PhotoUrl) ? "d-none" : "")"
+                         style="width: 100px; height: 100px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.38));" />
+                    <div id="playerEditorMiniFaceEmpty"
+                         class="w-100 h-100 d-flex align-items-center justify-content-center @(string.IsNullOrEmpty(Model.PhotoUrl) ? "" : "d-none")"
+                         style="color: #2A1A02; font-size: 42px;">
+                        <i data-lucide="user" aria-hidden="true"></i>
+                    </div>
+                </div>
+                <div class="flex-grow-1" style="min-width: 220px;">
+                    <div class="fw-bold mb-1">Ảnh Miniface &amp; Xây dựng đội hình</div>
+                    <div class="small text-muted mb-2" id="playerEditorMiniFaceStatus">
+                        @(string.IsNullOrEmpty(Model.PhotoUrl) ? "Chưa có ảnh đại diện cho cầu thủ này." : "Đã lưu Xball MiniFace.")
+                    </div>
+                    <button type="button" class="btn btn-warning text-dark fw-bold btn-sm px-3 shadow-sm" id="btnOpenPlayerMiniFace" style="min-height: 42px;">
+                        <i data-lucide="sparkles" class="me-1" aria-hidden="true"></i>Tải ảnh &amp; Tạo Mini Face AI
+                    </button>
+                </div>
+            </div>
+        </section>
+    }
+    <section class="editor-section"><h2>01. Hồ sơ cầu thủ</h2><div class="row g-3 mt-1">
+        <div class="col-md-8"><label asp-for="FullName" class="form-label">Họ và tên</label><input asp-for="FullName" class="form-control" required maxlength="100" /></div>
+        <div class="col-md-4"><label asp-for="KitNumber" class="form-label">Số áo</label><input asp-for="KitNumber" class="form-control" min="0" max="999" /></div>
+        <div class="col-md-6"><label asp-for="Position" class="form-label">Vị trí thi đấu</label><select asp-for="Position" class="form-select"><option value="">Chưa chọn</option>@foreach(var position in new[]{"Thủ môn", "Hậu vệ", "Trung vệ", "Tiền vệ", "Tiền đạo"}) { <option>@position</option> }@if (!string.IsNullOrEmpty(Model.Position) && !new[]{"Thủ môn", "Hậu vệ", "Trung vệ", "Tiền vệ", "Tiền đạo"}.Contains(Model.Position)) { <option>@Model.Position</option> }</select></div>
+        <div class="col-md-4"><label asp-for="PreferredFoot" class="form-label">Chân thuận</label><select asp-for="PreferredFoot" class="form-select"><option value="">Chưa chọn</option><option value="Phải">Phải</option><option value="Trái">Trái</option><option value="Hai chân">Hai chân</option></select></div>
+        <div class="col-md-4"><label asp-for="Experience" class="form-label">Kinh nghiệm</label><input asp-for="Experience" class="form-control" list="experienceList" placeholder="VD: 3 năm, Bán chuyên..." maxlength="50" /><datalist id="experienceList"><option value="Dưới 1 năm"></option><option value="1 - 3 năm"></option><option value="3 - 5 năm"></option><option value="Trên 5 năm"></option></datalist></div>
+        <div class="col-md-4"><label asp-for="Region" class="form-label">Khu vực</label><input asp-for="Region" class="form-control" placeholder="VD: Cầu Giấy, Hà Nội" maxlength="100" /></div>
+        <div class="col-6 col-md-3"><label asp-for="HeightCm" class="form-label">Chiều cao (cm)</label><input asp-for="HeightCm" type="number" step="0.1" min="50" max="250" class="form-control" /></div>
+        <div class="col-6 col-md-3"><label asp-for="WeightKg" class="form-label">Cân nặng (kg)</label><input asp-for="WeightKg" type="number" step="0.1" min="15" max="250" class="form-control" /></div>
+    </div></section>
+    <section class="editor-section"><h2>02. Thông tin đặt áo</h2><p>Xuất cả đội ra Excel khi cần đặt đồng phục.</p><div class="row g-3">
+        <div class="col-md-6"><label asp-for="ShirtName" class="form-label">Tên in trên áo</label><input asp-for="ShirtName" class="form-control" placeholder="NGUYEN AN" maxlength="50" /></div>
+        <div class="col-6 col-md-3"><label asp-for="ShirtSize" class="form-label">Size áo</label><input asp-for="ShirtSize" class="form-control" list="kitSizes" placeholder="M" maxlength="20" /></div>
+        <div class="col-6 col-md-3"><label asp-for="ShortSize" class="form-label">Size quần</label><input asp-for="ShortSize" class="form-control" list="kitSizes" placeholder="M" maxlength="20" /></div>
+        <datalist id="kitSizes">@foreach(var size in new[]{"XS","S","M","L","XL","XXL","3XL"}) { <option value="@size"></option> }</datalist>
+    </div></section>
+    <section class="editor-section"><h2>03. Trạng thái & công khai</h2><p>Thông tin đặt áo chỉ dùng trong nội bộ đội. Các trường cá nhân mặc định riêng tư.</p><div class="row g-2">
+    @foreach(var field in new[]{ ("IsActive","Đang sinh hoạt cùng đội"), ("IsPublicProfile","Hiện trong danh sách công khai"), ("PublicKitNumber","Công khai số áo"), ("PublicPosition","Công khai vị trí"), ("PublicHeightWeight","Công khai chiều cao, cân nặng"), ("PublicPreferredFoot","Công khai chân thuận"), ("PublicExperience","Công khai kinh nghiệm") }) {
+        <div class="col-md-6"><div class="form-check">@Html.CheckBox(field.Item1, (bool)Model.GetType().GetProperty(field.Item1)!.GetValue(Model)!, new { @class = "form-check-input", id = field.Item1 })<label for="@field.Item1" class="form-check-label">@field.Item2</label></div></div>
+    }
+    </div></section>
+    <div class="editor-footer d-flex justify-content-between align-items-center">
+        <div>
+            @if (Model.Id.HasValue)
+            {
+                <button type="button" class="btn btn-warning btn-sm fw-bold text-dark me-2" onclick="openPlayerCardModal('@Model.Id.Value')">
+                    <i data-lucide="id-card" class="me-1" aria-hidden="true"></i>Xem Miniface
+                </button>
+                <a href="/cau-thu/@Model.Id.Value" class="btn btn-outline-secondary btn-sm">
+                    <i data-lucide="eye" class="me-1" aria-hidden="true"></i>Hồ sơ
+                </a>
+            }
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Players" asp-route-teamId="@Model.TeamId" class="btn btn-arena-outline">Hủy</a>
+            <button type="submit" class="btn btn-arena-primary">Lưu cầu thủ</button>
+        </div>
+    </div>
+</form>
+
+@if (Model.Id.HasValue)
+{
+    @section Scripts {
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var btn = document.getElementById('btnOpenPlayerMiniFace');
+                if (!btn) return;
+                btn.addEventListener('click', function () {
+                    if (!window.XballMiniFace) return;
+                    window.XballMiniFace.open({
+                        playerId: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Id.Value)),
+                        displayName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(!string.IsNullOrWhiteSpace(Model.ShirtName) ? Model.ShirtName : Model.FullName)),
+                        posCode: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Position ?? "ST")),
+                        ovr: 82,
+                        onSaved: function (saved) {
+                            var img = document.getElementById('playerEditorMiniFaceImg');
+                            var empty = document.getElementById('playerEditorMiniFaceEmpty');
+                            var status = document.getElementById('playerEditorMiniFaceStatus');
+                            if (img && saved.avatarUrl) {
+                                img.src = saved.avatarUrl;
+                                img.classList.remove('d-none');
+                            }
+                            if (empty) empty.classList.add('d-none');
+                            if (status) {
+                                status.textContent = '';
+                                var span = document.createElement('span');
+                                span.className = 'text-success fw-semibold';
+                                var icon = document.createElement('i');
+                                icon.setAttribute('data-lucide', 'check-circle');
+                                icon.className = 'me-1';
+                                icon.setAttribute('aria-hidden', 'true');
+                                span.appendChild(icon);
+                                span.appendChild(document.createTextNode(saved.message || 'Đã cập nhật ảnh Mini Face!'));
+                                status.appendChild(span);
+                            }
+                        }
+                    });
+                });
+            });
+        </script>
+    }
+}

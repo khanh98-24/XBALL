@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" fill="none">
+  <defs>
+    <linearGradient id="g3" x1="0" y1="0" x2="800" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#063B2C"/>
+      <stop offset="55%" stop-color="#0D6E52"/>
+      <stop offset="100%" stop-color="#09151E"/>
+    </linearGradient>
+    <radialGradient id="spot3" cx="50%" cy="10%" r="65%">
+      <stop offset="0%" stop-color="#A3E635" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#063B2C" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="360" fill="url(#g3)"/>
+  <rect width="800" height="360" fill="url(#spot3)"/>
+  <g fill="#ECFDF5" fill-opacity="0.05">
+    <rect x="0" y="0" width="800" height="45"/>
+    <rect x="0" y="90" width="800" height="45"/>
+    <rect x="0" y="180" width="800" height="45"/>
+    <rect x="0" y="270" width="800" height="45"/>
+  </g>
+  <g stroke="#D1FAE5" stroke-opacity="0.26" stroke-width="2.5">
+    <rect x="44" y="34" width="712" height="292" rx="10"/>
+    <line x1="400" y1="34" x2="400" y2="326"/>
+    <circle cx="400" cy="180" r="64"/>
+    <circle cx="400" cy="180" r="5" fill="#D1FAE5" fill-opacity="0.5"/>
+    <rect x="44" y="102" width="110" height="156"/>
+    <rect x="646" y="102" width="110" height="156"/>
+  </g>
+  <text x="400" y="190" text-anchor="middle" font-family="system-ui,Segoe UI,Arial,sans-serif" font-size="22" font-weight="800" letter-spacing="8" fill="#ECFDF5" fill-opacity="0.16">FIFA QUALITY TURF</text>
+</svg>

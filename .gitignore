@@ -1,0 +1,121 @@
+## ==============================================================================
+## AloBall .gitignore
+## Chuẩn hóa cho ASP.NET Core 8 LTS, Entity Framework Core, Visual Studio, SQLite, PostgreSQL
+## ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Build & Compilation Artifacts
+# ------------------------------------------------------------------------------
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.build.log
+project.lock.json
+project.fragment.lock.json
+artifacts/
+Backup/
+UpgradeLog.htm
+
+# ------------------------------------------------------------------------------
+# Visual Studio / Visual Studio Code / JetBrains Rider
+# ------------------------------------------------------------------------------
+.vs/
+*.user
+*.userosv
+*.suo
+*.userprefs
+*.sln.docstates
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.DotSettings.user
+
+# ------------------------------------------------------------------------------
+# Databases & Local Data (CRITICAL: Do NOT commit local databases)
+# ------------------------------------------------------------------------------
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.dbmdl
+
+# ------------------------------------------------------------------------------
+# Configuration & Secrets (CRITICAL: Do NOT commit secrets / production credentials)
+# ------------------------------------------------------------------------------
+**/App_Data/DataProtection-Keys/
+App_Data/DataProtection-Keys/
+appsettings.Production.json
+appsettings.*.local.json
+appsettings.local.json
+secrets.json
+usersecrets/
+*.pfx
+*.p12
+*.key
+*.pem
+*.cer
+*.crt
+*.certificate
+*.env
+*.env.*
+!*.env.example
+
+# ------------------------------------------------------------------------------
+# Testing & Code Coverage Artifacts
+# ------------------------------------------------------------------------------
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+*.coveragexml
+
+# ------------------------------------------------------------------------------
+# NuGet Packages Cache (dự án có thư mục audit\packages cục bộ >600MB)
+# ------------------------------------------------------------------------------
+*.nupkg
+*.snupkg
+packages/
+**/packages/*
+**/audit/packages/
+**/audit/test-results/
+**/audit/*.db
+**/audit/*.log
+**/audit/*.zip
+
+# Business, Architecture Blueprints & Internal Security/Audit Docs (Keep local ONLY — never push to GitHub)
+**/bao-gia/
+bao-gia/
+*.pdf
+audit/
+**/audit/
+docs/
+implementation_plan.md
+
+# Runtime user uploads (never commit real user/club uploaded files)
+AloBall.Web/wwwroot/uploads/*
+!AloBall.Web/wwwroot/uploads/.gitkeep
+
+# Scratch & Temporary Reproduction Scripts
+test_repro.cs
+*.scratch.*
+
+# ------------------------------------------------------------------------------
+# OS-specific files
+# ------------------------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+.DS_Store
+._*
+
+# Temporary user uploads and media
+*.mp4
+!AloBall.Web/wwwroot/media/demo/*.mp4
+image_*.jpg
+image_*.png
+image_*.jpeg

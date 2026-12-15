@@ -1,0 +1,307 @@
+@{
+    ViewData["Title"] = "Đăng nhập nhanh bằng mã OTP Email";
+    var email = ViewData["Email"] as string ?? "";
+    var returnUrl = ViewData["ReturnUrl"] as string;
+    var intent = ViewData["Intent"] as string ?? "captain";
+    var hasEmail = !string.IsNullOrWhiteSpace(email);
+    var isExistingAccount = ViewData["IsExistingAccount"] as bool? ?? false;
+    var devPreview = TempData["DevOtpPreview"] as string;
+}
+<style>
+    .ab-smart-otp-wrap {
+        position: relative;
+        max-width: 340px;
+        margin: 0 auto;
+    }
+    .ab-smart-otp-input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        z-index: 2;
+        font-size: 24px;
+        letter-spacing: 0.4em;
+        caret-color: transparent;
+    }
+    .ab-smart-otp-slots {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 8px;
+        pointer-events: none;
+    }
+    .ab-smart-otp-slot {
+        height: 54px;
+        border: 2px solid #cbd5e1;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: #0f172a;
+        background: #fff;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    }
+    .ab-smart-otp-slot.is-filled {
+        border-color: #10b981;
+        background: #ecfdf5;
+    }
+    .ab-smart-otp-slot.is-active {
+        border-color: #059669;
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+        transform: translateY(-1px);
+    }
+</style>
+<div class="auth-layout">
+    <section class="auth-story">
+        <div>
+            <a href="/" class="auth-back-link"><i data-lucide="arrow-left" aria-hidden="true"></i> Về trang giới thiệu Xball</a>
+            <div class="mt-2"><span class="eyebrow">PASSWORDLESS · 10 GIÂY VÀO SÂN</span></div>
+            <h1>Không cần nhớ<br /><em>mật khẩu.</em></h1>
+            <p>Chỉ cần địa chỉ Gmail — Xball gửi ngay mã xác thực 6 số. Tài khoản tạo nhanh bằng Gmail được liên kết trực tiếp với dữ liệu tài khoản thật, hỗ trợ đăng nhập lại bằng OTP nhiều lần và tự điền thông minh trên iPhone/Android.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3 small text-light opacity-75">
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Tự điền thông minh từ thông báo Gmail</span>
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Dùng chung dữ liệu tài khoản thật</span>
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Đăng nhập OTP nhiều lần không giới hạn</span>
+        </div>
+        <span class="auth-mark" aria-hidden="true">OTP</span>
+    </section>
+
+    <section class="auth-form">
+        <span class="eyebrow text-success">ĐĂNG NHẬP / TẠO NICK SIÊU TỐC</span>
+        <h2>@(hasEmail ? "Nhập mã OTP 6 chữ số" : "Nhận mã đăng nhập qua Gmail")</h2>
+        <p class="mb-3">
+            @if (hasEmail)
+            {
+                <span>Mã xác thực 6 số đã được gửi tới <strong>@email</strong>. Khi thông báo Gmail hiện lên máy, bạn có thể bấm <strong>tự điền ngay trên bàn phím</strong> (như iPhone) hoặc dán mã bên dưới.</span>
+            }
+            else
+            {
+                <span>Nhập địa chỉ Gmail của bạn để nhận mã 6 chữ số vào thẳng Xball — dùng được cho cả tài khoản đã có mật khẩu lẫn người mới.</span>
+            }
+        </p>
+
+        @if (hasEmail && isExistingAccount)
+        {
+            <div class="alert alert-success py-2 px-3 small mb-3" id="otpExistingAccountNotice">
+                <i data-lucide="user-check" class="me-1" aria-hidden="true"></i> Đã nhận diện tài khoản Xball hiện có cho <strong>@email</strong>. Chỉ cần nhập/tự điền mã 6 số để vào sân ngay!
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(devPreview))
+        {
+            <div class="alert alert-info py-2 px-3 small mb-3 d-flex align-items-center justify-content-between gap-2">
+                <span><i data-lucide="terminal" class="me-1" aria-hidden="true"></i> <strong>Dev/Test OTP:</strong> <code id="devOtpCodeVal">@devPreview</code></span>
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="fillSmartOtp('@devPreview')">Tự điền</button>
+            </div>
+        }
+
+        @if (!hasEmail)
+        {
+            <form asp-action="RequestEmailOtp" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <input type="hidden" name="intent" value="@intent" />
+                <div class="mb-3">
+                    <label for="otpReqEmail" class="form-label">Địa chỉ Email / Gmail của bạn</label>
+                    <input id="otpReqEmail" name="email" type="email" class="form-control" placeholder="ban@gmail.com" autocomplete="email" required />
+                </div>
+                <div class="mb-3">
+                    <label for="otpReqName" class="form-label">Tên hiển thị trên sân <span class="text-muted fw-normal">(chỉ dùng nếu tạo nick mới)</span></label>
+                    <input id="otpReqName" name="fullName" type="text" class="form-control" placeholder="VD: Nguyễn Minh Hải (bỏ trống nếu đã có tài khoản)" maxlength="100" />
+                </div>
+                <button type="submit" class="btn btn-arena-primary w-100">
+                    <i data-lucide="send" class="me-1" aria-hidden="true"></i> Gửi mã OTP 6 số ngay
+                </button>
+            </form>
+        }
+        else
+        {
+            <form id="otpVerifyForm" asp-action="VerifyEmailOtp" method="post" class="mb-3">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="email" value="@email" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <input type="hidden" name="intent" value="@intent" />
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label for="otpCodeInput" class="form-label mb-0 fw-semibold">Mã OTP 6 chữ số</label>
+                        <button type="button" id="btnSmartPasteOtp" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold text-success" onclick="pasteSmartOtpFromClipboard()">
+                            <i data-lucide="clipboard-check" class="me-1" aria-hidden="true"></i>Dán mã nhanh
+                        </button>
+                    </div>
+                    <div class="ab-smart-otp-wrap" onclick="document.getElementById('otpCodeInput')?.focus()">
+                        <input id="otpCodeInput"
+                               name="code"
+                               type="text"
+                               inputmode="numeric"
+                               pattern="[0-9]*"
+                               maxlength="6"
+                               autocomplete="one-time-code"
+                               enterkeyhint="done"
+                               class="ab-smart-otp-input"
+                               aria-label="Nhập mã OTP 6 chữ số"
+                               required
+                               autofocus />
+                        <div class="ab-smart-otp-slots" id="otpVisualSlots" aria-hidden="true">
+                            <span class="ab-smart-otp-slot"></span>
+                            <span class="ab-smart-otp-slot"></span>
+                            <span class="ab-smart-otp-slot"></span>
+                            <span class="ab-smart-otp-slot"></span>
+                            <span class="ab-smart-otp-slot"></span>
+                            <span class="ab-smart-otp-slot"></span>
+                        </div>
+                    </div>
+                    <div id="otpSmartHint" class="form-text text-center mt-2">
+                        <i data-lucide="smartphone" class="me-1 text-success" aria-hidden="true"></i>Hỗ trợ tự điền thông minh từ thông báo Mail/Gmail trên iPhone &amp; Android — đủ 6 số sẽ tự xác nhận.
+                    </div>
+                </div>
+
+                @if (!isExistingAccount)
+                {
+                    <div class="mb-3">
+                        <label for="otpDisplayName" class="form-label small text-muted">Tên hiển thị <span class="fw-normal">(tùy chọn, cho tài khoản mới)</span></label>
+                        <input id="otpDisplayName" name="fullName" type="text" class="form-control" placeholder="VD: Minh Hải K69" maxlength="100" />
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input id="otpAcceptTerms" name="acceptTerms" value="true" class="form-check-input" type="checkbox" />
+                        <label for="otpAcceptTerms" class="form-check-label small">
+                            (Bắt buộc khi tạo tài khoản mới) Tôi xác nhận từ đủ 16 tuổi và đồng ý với
+                            <a asp-controller="Home" asp-action="Terms" target="_blank" rel="noopener noreferrer">Điều khoản</a> &amp;
+                            <a asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener noreferrer">Chính sách bảo mật</a> Xball.
+                        </label>
+                    </div>
+                }
+
+                <button id="btnVerifyOtpSubmit" type="submit" class="btn btn-arena-primary w-100">
+                    <i data-lucide="check-circle" class="me-1" aria-hidden="true"></i> Xác nhận &amp; Vào sân ngay
+                </button>
+            </form>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                <form asp-action="RequestEmailOtp" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="email" value="@email" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <input type="hidden" name="intent" value="@intent" />
+                    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold">
+                        <i data-lucide="rotate-cw" class="me-1" aria-hidden="true"></i>Gửi lại mã OTP mới
+                    </button>
+                </form>
+                <a asp-action="OtpLogin" asp-route-returnUrl="@returnUrl" asp-route-intent="@intent" class="small text-muted text-decoration-none">Đổi địa chỉ Email</a>
+            </div>
+        }
+
+        <div class="auth-switch mt-4">
+            Hoặc dùng mật khẩu? <a asp-action="Login" asp-route-returnUrl="@returnUrl">Đăng nhập bằng mật khẩu</a>
+        </div>
+    </section>
+</div>
+
+@if (hasEmail)
+{
+    @section Scripts {
+    <script>
+        (function () {
+            const input = document.getElementById('otpCodeInput');
+            const slots = document.querySelectorAll('#otpVisualSlots .ab-smart-otp-slot');
+            const form = document.getElementById('otpVerifyForm');
+            const termsChk = document.getElementById('otpAcceptTerms');
+            const submitBtn = document.getElementById('btnVerifyOtpSubmit');
+            const hintEl = document.getElementById('otpSmartHint');
+            const isExisting = @(isExistingAccount ? "true" : "false");
+            let autoSubmitted = false;
+
+            function syncOtpSlots() {
+                if (!input) return;
+                const digits = (input.value || '').replace(/\D/g, '').slice(0, 6);
+                if (input.value !== digits) input.value = digits;
+                const focused = document.activeElement === input;
+                slots.forEach((slot, idx) => {
+                    const ch = digits[idx] || '';
+                    slot.textContent = ch;
+                    slot.classList.toggle('is-filled', ch.length > 0);
+                    slot.classList.toggle('is-active', focused && idx === Math.min(digits.length, 5));
+                });
+
+                if (digits.length === 6 && !autoSubmitted) {
+                    if (isExisting || !termsChk || termsChk.checked) {
+                        autoSubmitted = true;
+                        if (submitBtn) {
+                            submitBtn.disabled = true;
+                            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang xác nhận mã OTP...';
+                        }
+                        if (form) form.submit();
+                    } else if (hintEl) {
+                        hintEl.innerHTML = '<span class="text-warning-emphasis fw-semibold"><i data-lucide="check-square" class="me-1" aria-hidden="true"></i>Đã điền đủ 6 số! Hãy tích đồng ý Điều khoản bên dưới để vào sân.</span>';
+                        termsChk.focus();
+                    }
+                }
+            }
+
+            window.fillSmartOtp = function (raw) {
+                if (!input) return;
+                const match = String(raw || '').match(/\d{6}/);
+                const digits = match ? match[0] : String(raw || '').replace(/\D/g, '').slice(0, 6);
+                input.value = digits;
+                autoSubmitted = false;
+                syncOtpSlots();
+            };
+
+            window.pasteSmartOtpFromClipboard = async function () {
+                try {
+                    if (!navigator.clipboard || !navigator.clipboard.readText) {
+                        input?.focus();
+                        return;
+                    }
+                    const text = await navigator.clipboard.readText();
+                    if (text) {
+                        window.fillSmartOtp(text);
+                    }
+                } catch {
+                    input?.focus();
+                }
+            };
+
+            if (input) {
+                input.addEventListener('input', syncOtpSlots);
+                input.addEventListener('focus', syncOtpSlots);
+                input.addEventListener('blur', syncOtpSlots);
+                input.addEventListener('paste', function (e) {
+                    const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+                    const match = text.match(/\d{6}/);
+                    if (match) {
+                        e.preventDefault();
+                        window.fillSmartOtp(match[0]);
+                    }
+                });
+                syncOtpSlots();
+            }
+
+            if (termsChk) {
+                termsChk.addEventListener('change', function () {
+                    if (termsChk.checked && input && input.value.length === 6 && !autoSubmitted) {
+                        syncOtpSlots();
+                    }
+                });
+            }
+
+            // Graceful WebOTP API support on compatible mobile browsers
+            if ('OTPCredential' in window && navigator.credentials) {
+                const ac = new AbortController();
+                setTimeout(() => ac.abort(), 180000);
+                navigator.credentials.get({ otp: { transport: ['sms'] }, signal: ac.signal })
+                    .then(otp => {
+                        if (otp && otp.code) {
+                            window.fillSmartOtp(otp.code);
+                        }
+                    })
+                    .catch(() => { /* fallback to iOS Mail autocomplete="one-time-code" */ });
+            }
+        })();
+    </script>
+    }
+}

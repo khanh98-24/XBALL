@@ -1,0 +1,135 @@
+@model AloBall.Web.Models.PlayerShareViewModel
+@using AloBall.Web.Controllers
+@{
+    Layout = null;
+    var card = Model.Card;
+    var photoSrc = ShareCardController.ToProxyAwareImageUrl(card.PhotoUrl);
+    var logoSrc = ShareCardController.ToProxyAwareImageUrl(card.TeamLogoUrl);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@Model.OgTitle</title>
+
+    <!-- Open Graph / Facebook / Zalo -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="@Model.OgUrl" />
+    <meta property="og:title" content="@Model.OgTitle" />
+    <meta property="og:description" content="@Model.OgDescription" />
+    <meta property="og:image" content="@Model.OgImage" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@Model.OgTitle" />
+    <meta name="twitter:description" content="@Model.OgDescription" />
+    <meta name="twitter:image" content="@Model.OgImage" />
+
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="alternate icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/fc27-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/playstyles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/fc27-cards.css" asp-append-version="true" />
+    <style>
+        body { background: #0b0f19; color: #f8fafc; font-family: "Be Vietnam Pro", system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 10px; }
+        .lucide { width: 1em; height: 1em; stroke-width: 1.65; vertical-align: -0.14em; display: inline-block; }
+    </style>
+</head>
+<body>
+    <div class="text-center mb-3">
+        <a href="/" class="text-decoration-none text-info fw-bold"><i data-lucide="shield-check" class="me-1" aria-hidden="true"></i> Xball Platform</a>
+        <h1 class="h4 fw-bold mt-1 text-white">Thẻ Cầu Thủ Xball Pro Official</h1>
+    </div>
+
+    <div class="aloball-fut-card-wrapper mb-4">
+        <div class="aloball-fut-card tier-@card.Tier" id="socialPlayerCard">
+            <div class="fc-inner-plate">
+                <div class="fc-upper">
+                    <div class="fc-left-rail">
+                        <div class="fc-badge">
+                            <div class="fc-ovr">@card.Stats.Ovr</div>
+                            <div class="fc-pos">@card.PosCode</div>
+                            @if (!string.IsNullOrEmpty(logoSrc))
+                            {
+                                <img src="@logoSrc" class="fc-crest" alt="crest" crossorigin="anonymous" />
+                            }
+                            else
+                            {
+                                <div class="fc-crest-placeholder"><i data-lucide="shield" aria-hidden="true"></i></div>
+                            }
+                        </div>
+                        @if (card.PlayStyleItems.Any())
+                        {
+                            <div class="fc-left-playstyles" aria-label="PlayStyles">
+                                @foreach (var ps in card.PlayStyleItems.OrderByDescending(x => x.IsPlus).Take(4))
+                                {
+                                    var label = $"{ps.NameVi} ({ps.NameEn}){(ps.IsPlus ? " · PlayStyle+" : "")}";
+                                    <span class="fc27-ps-item"
+                                          data-ps-code="@ps.Code"
+                                          data-ps-name-vi="@ps.NameVi"
+                                          data-ps-name-en="@ps.NameEn"
+                                          data-ps-cat="@ps.Category"
+                                          data-ps-desc="@ps.DescriptionVi"
+                                          data-ps-plus-desc="@ps.PlusDescriptionVi"
+                                          data-ps-source="@ps.SourceGames"
+                                          data-ps-plus="@(ps.IsPlus ? "1" : "0")"
+                                          title="@label">
+                                        <span class="fc27-ps-diamond @(ps.IsPlus ? "fc27-ps-gold" : "fc27-ps-cyan")">
+                                            <svg viewBox="0 0 24 24" class="fc27-ps-icon" aria-hidden="true"><path d="@ps.SvgPath" fill="currentColor" /></svg>
+                                        </span>
+                                        <span class="fc27-ps-hover-tooltip">@label</span>
+                                    </span>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div class="fc-portrait-box">
+                        @if (!string.IsNullOrEmpty(photoSrc))
+                        {
+                            <img src="@photoSrc" class="fc-portrait" alt="@card.FullName" crossorigin="anonymous" />
+                        }
+                        else
+                        {
+                            <div class="fc-portrait-avatar"><i data-lucide="user" aria-hidden="true"></i></div>
+                        }
+                    </div>
+                </div>
+                <div class="fc-name-bar">
+                    <h2 class="fc-name">@card.DisplayName</h2>
+                    <div class="fc-club-name">@card.TeamName</div>
+                </div>
+                <div class="fc-stats-grid">
+                    <div class="fc-stat-item"><span class="fc-stat-val">@card.Stats.Att</span><span class="fc-stat-label">ATT</span></div>
+                    <div class="fc-stat-item"><span class="fc-stat-val">@card.Stats.Cre</span><span class="fc-stat-label">CRE</span></div>
+                    <div class="fc-stat-item"><span class="fc-stat-val">@card.Stats.Sta</span><span class="fc-stat-label">STA</span></div>
+                    <div class="fc-stat-item"><span class="fc-stat-val">@card.Stats.Win</span><span class="fc-stat-label">WIN</span></div>
+                    <div class="fc-stat-item"><span class="fc-stat-val">@card.Stats.Rep</span><span class="fc-stat-label">REP</span></div>
+                    <div class="fc-stat-item"><span class="fc-stat-val">@card.Stats.Exp</span><span class="fc-stat-label">EXP</span></div>
+                </div>
+                <div class="fc-strip">
+                    <span>Chân: <strong>@(card.PreferredFoot ?? "Bảo mật")</strong></span>
+                    <span class="fc-logo-badge">XBALL 27</span>
+                    <span>@(card.Region ?? "Hà Nội")</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 justify-content-center">
+        <button type="button" class="btn btn-success fw-bold px-4 py-2 shadow" style="min-height: 44px;" onclick="shareOrDownloadCard('socialPlayerCard', '@(card.DisplayName)-Miniface.png', 'Miniface @card.DisplayName (@card.Stats.Ovr OVR) trên Xball')">
+            <i data-lucide="share-2" class="me-1" aria-hidden="true"></i> Chia sẻ 1-Chạm (Zalo / FB)
+        </button>
+        <a href="/cau-thu/@card.Id" class="btn btn-outline-light fw-bold px-4 py-2 d-inline-flex align-items-center" style="min-height: 44px;">
+            <i data-lucide="users" class="me-1" aria-hidden="true"></i> Xem hồ sơ đầy đủ
+        </a>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="~/js/ab-icons.js" asp-append-version="true"></script>
+    <script src="~/js/share-card.js" asp-append-version="true"></script>
+</body>
+</html>

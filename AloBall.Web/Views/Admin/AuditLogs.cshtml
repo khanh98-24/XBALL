@@ -1,0 +1,131 @@
+@model AloBall.Web.Models.AdminAuditLogsViewModel
+@{
+    ViewData["Title"] = "Nhật ký Kiểm toán (Audit Logs)";
+}
+
+<div class="adm-page-head">
+    <div>
+        <div class="adm-eyebrow">KIỂM TOÁN BẤT BIẾN &amp; BẰNG CHỨNG PHÁP LÝ (LUẬT 91/2025/QH15)</div>
+        <h1>Nhật ký Kiểm toán &amp; Đồng ý Policy</h1>
+        <p class="text-muted small mb-0">Ghi nhận mọi thay đổi quyền hạn, khóa tài khoản, phát XB Coin, cài đặt No-Code và lịch sử đồng ý chính sách của người dùng.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="ExportAuditCsv" class="btn btn-sm btn-outline-secondary fw-semibold">
+            <i data-lucide="download" class="me-1" aria-hidden="true"></i>Xuất CSV Audit Admin
+        </a>
+        <a asp-action="ExportConsentsCsv" class="btn btn-sm btn-outline-success fw-semibold">
+            <i data-lucide="file-spreadsheet" class="me-1" aria-hidden="true"></i>Xuất CSV Bằng chứng Policy
+        </a>
+    </div>
+</div>
+
+<ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+        <a asp-action="AuditLogs" asp-route-tab="admin" class="nav-link @(Model.ActiveTab == "admin" ? "active" : "")">
+            Nhật ký thao tác Quản trị (@Model.Logs.Count)
+        </a>
+    </li>
+    <li class="nav-item">
+        <a asp-action="AuditLogs" asp-route-tab="consents" class="nav-link @(Model.ActiveTab == "consents" ? "active" : "")">
+            Bằng chứng Đồng ý Policy (@Model.Consents.Count)
+        </a>
+    </li>
+</ul>
+
+@if (Model.ActiveTab == "admin")
+{
+    <div class="adm-card adm-card-pad mb-3">
+        <form method="get" asp-action="AuditLogs" class="row g-2">
+            <input type="hidden" name="tab" value="admin" />
+            <div class="col-12 col-md-5">
+                <input type="text" name="actorFilter" value="@Model.ActorFilter" class="form-control form-control-sm" placeholder="Lọc theo email người thực hiện..." />
+            </div>
+            <div class="col-12 col-md-5">
+                <input type="text" name="actionFilter" value="@Model.ActionFilter" class="form-control form-control-sm" placeholder="Lọc theo mã hành động (VD: ROLE, SETTINGS, LOCK)..." />
+            </div>
+            <div class="col-12 col-md-2 d-grid">
+                <button type="submit" class="btn btn-sm btn-arena-primary fw-bold">Lọc log</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="adm-card">
+        <div class="table-responsive">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Người thực hiện</th>
+                        <th>Hành động</th>
+                        <th>Đối tượng</th>
+                        <th>Lý do / Chi tiết</th>
+                        <th>IP Hash</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Logs.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center py-5 text-muted">Chưa có bản ghi kiểm toán nào.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var l in Model.Logs)
+                        {
+                            <tr>
+                                <td class="font-monospace adm-tabular small text-muted">@l.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                <td>
+                                    <div class="fw-semibold small">@l.ActorEmail</div>
+                                    <span class="adm-role-badge adm-role-@l.ActorRole.ToLowerInvariant()" style="font-size:10px;">@l.ActorRole</span>
+                                </td>
+                                <td class="font-monospace fw-bold text-info small">@l.Action</td>
+                                <td class="small">
+                                    <div class="fw-semibold">@(l.TargetDisplay ?? l.TargetId ?? "—")</div>
+                                    <div class="text-muted">@l.TargetType</div>
+                                </td>
+                                <td class="small text-muted">@(l.Reason ?? "—")</td>
+                                <td class="font-monospace small text-muted">@(l.ClientIpHash?.Length > 12 ? l.ClientIpHash[..12] + "…" : (l.ClientIpHash ?? "—"))</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    <div class="adm-card">
+        <div class="table-responsive">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Thời gian đồng ý (UTC)</th>
+                        <th>Tài khoản</th>
+                        <th>Phiên bản Policy</th>
+                        <th>Phạm vi đồng ý</th>
+                        <th>IP Hash (SHA-256)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Consents.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center py-5 text-muted">Chưa có bản ghi bằng chứng đồng ý Policy nào.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var c in Model.Consents)
+                        {
+                            <tr>
+                                <td class="font-monospace adm-tabular small">@c.AcceptedAtUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC</td>
+                                <td class="font-monospace small fw-semibold">@c.UserEmail</td>
+                                <td><span class="badge bg-success-subtle text-success">@c.PolicyVersion</span></td>
+                                <td class="small">@c.ConsentScope</td>
+                                <td class="font-monospace small text-muted">@(c.ClientIpHash?.Length > 16 ? c.ClientIpHash[..16] + "…" : (c.ClientIpHash ?? "—"))</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

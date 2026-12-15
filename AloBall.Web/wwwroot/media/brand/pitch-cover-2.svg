@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" fill="none">
+  <defs>
+    <linearGradient id="g2" x1="0" y1="0" x2="800" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#091826"/>
+      <stop offset="50%" stop-color="#0B4F4A"/>
+      <stop offset="100%" stop-color="#06281E"/>
+    </linearGradient>
+    <radialGradient id="spot2" cx="22%" cy="20%" r="60%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#091826" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="360" fill="url(#g2)"/>
+  <rect width="800" height="360" fill="url(#spot2)"/>
+  <g fill="#34D399" fill-opacity="0.055">
+    <polygon points="0,360 220,0 320,0 100,360"/>
+    <polygon points="260,360 480,0 580,0 360,360"/>
+    <polygon points="520,360 740,0 800,0 620,360"/>
+  </g>
+  <g stroke="#6EE7B7" stroke-opacity="0.26" stroke-width="2.5">
+    <rect x="44" y="34" width="712" height="292" rx="10"/>
+    <line x1="400" y1="34" x2="400" y2="326"/>
+    <circle cx="400" cy="180" r="64"/>
+    <circle cx="400" cy="180" r="5" fill="#6EE7B7" fill-opacity="0.5"/>
+    <rect x="44" y="102" width="110" height="156"/>
+    <rect x="646" y="102" width="110" height="156"/>
+  </g>
+  <text x="400" y="190" text-anchor="middle" font-family="system-ui,Segoe UI,Arial,sans-serif" font-size="22" font-weight="800" letter-spacing="8" fill="#E0F2FE" fill-opacity="0.16">NIGHT ARENA</text>
+</svg>

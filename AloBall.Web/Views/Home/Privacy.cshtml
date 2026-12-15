@@ -1,0 +1,89 @@
+@inject AloBall.Web.Security.ISystemSettingsService SettingsService
+@{
+    ViewData["Title"] = "Chính sách Bảo vệ Dữ liệu Cá nhân & Quyền riêng tư";
+    var legal = await SettingsService.GetEffectiveSettingsAsync();
+}
+
+<header class="page-heading">
+    <div>
+        <span class="eyebrow">PHÁP LÝ &amp; BẢO VỆ DỮ LIỆU CÁ NHÂN · PHIÊN BẢN @legal.CurrentPolicyVersion</span>
+        <h1>Chính sách Bảo vệ Dữ liệu Cá nhân</h1>
+        <p>Ban hành tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 (hiệu lực 01/01/2026) và Nghị định 13/2023/NĐ-CP của Chính phủ Việt Nam.</p>
+    </div>
+</header>
+
+<div class="creation-layout">
+    <aside class="creation-story">
+        <h2>Minh bạch.<br />Tự chủ dữ liệu.</h2>
+        <p>Bạn có toàn quyền kiểm soát dữ liệu hồ sơ cầu thủ, ảnh đại diện và phạm vi hiển thị công khai trên Xball.</p>
+        <div class="mt-4 d-flex flex-column gap-2 small">
+            <a asp-controller="Home" asp-action="Terms" class="text-decoration-none"><i data-lucide="file-text" class="me-1" aria-hidden="true"></i> Điều khoản sử dụng dịch vụ</a>
+            <a asp-controller="Home" asp-action="Disclaimer" class="text-decoration-none"><i data-lucide="shield-alert" class="me-1" aria-hidden="true"></i> Tuyên bố miễn trừ trách nhiệm</a>
+        </div>
+    </aside>
+
+    <article class="editor-panel">
+        <section class="editor-section">
+            <h2>1. Phạm vi áp dụng &amp; Chủ thể xử lý dữ liệu</h2>
+            <p>Chính sách này điều chỉnh việc thu thập, lưu trữ, sử dụng, chia sẻ và bảo vệ dữ liệu cá nhân của người dùng khi truy cập và sử dụng nền tảng <strong>Xball</strong> (bao gồm website, tính năng quản lý CLB, điểm danh, chia tiền sân, tìm đối, chợ cầu thủ, đặt sân và điều phối trọng tài).</p>
+            <p><strong>Nguyên tắc đồng ý minh thị:</strong> Việc im lặng hoặc không phản hồi không được xem là sự đồng ý. Bằng việc tích chọn ô đồng ý khi đăng ký tài khoản hoặc bật các tính năng tùy chọn (như tải ảnh Mini Face, định vị tìm sân), bạn xác nhận đã đọc, hiểu và tự nguyện đồng ý cho phép Xball xử lý dữ liệu theo Chính sách này.</p>
+        </section>
+
+        <section class="editor-section">
+            <h2>2. Loại dữ liệu cá nhân được thu thập</h2>
+            <ul>
+                <li><strong>Dữ liệu cá nhân cơ bản:</strong> Họ và tên, địa chỉ email, số điện thoại (khi người dùng tự cung cấp hoặc xác thực), khu vực hoạt động, vị trí thi đấu, chân thuận, chiều cao/cân nặng (tùy chọn), số áo, lịch sử thi đấu, điểm danh và đánh giá uy tín CLB.</li>
+                <li><strong>Dữ liệu cá nhân nhạy cảm (chỉ xử lý khi người dùng chủ động kích hoạt):</strong>
+                    <ul>
+                        <li><em>Ảnh khuôn mặt (Mini Face AI):</em> Ảnh chân dung do người dùng tự tải lên để cắt/tạo ảnh đại diện cầu thủ. Nếu bật tính năng kiểm tra ảnh thật, ảnh có thể được gửi tạm thời tới dịch vụ AI xử lý thị giác để xác thực và không được dùng để nhận dạng sinh trắc học tài chính hay bán cho bên thứ ba.</li>
+                        <li><em>Dữ liệu vị trí địa lý (GPS):</em> Chỉ được trình duyệt cung cấp khi bạn cấp quyền tìm cụm sân bóng gần đây; không theo dõi vị trí nền.</li>
+                        <li><em>Thông tin tài khoản ngân hàng CLB:</em> Mã ngân hàng, số tài khoản và tên chủ tài khoản do Đội trưởng tự khai báo nhằm tạo mã VietQR thu quỹ nội bộ (Xball không thu thập mật khẩu ngân hàng, mã OTP hay số thẻ thanh toán).</li>
+                    </ul>
+                </li>
+                <li><strong>Dữ liệu kỹ thuật &amp; an ninh mạng:</strong> Địa chỉ IP, loại trình duyệt, nhật ký đăng nhập và nhật ký bảo mật (audit logs) nhằm phòng chống tấn công mạng, gian lận và đáp ứng yêu cầu pháp luật Việt Nam.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>3. Mục đích xử lý &amp; Phạm vi chia sẻ</h2>
+            <ul>
+                <li>Cung cấp và vận hành các tính năng quản lý CLB, điểm danh, chia đội, cáp kèo, bảng xếp hạng, chia quỹ nội bộ và kết nối sân bóng/trọng tài.</li>
+                <li>Bảo đảm an toàn thông tin, phát hiện truy cập trái phép, ngăn chặn spam, tài khoản giả mạo và giải quyết tranh chấp/khiếu nại giữa các đội bóng.</li>
+                <li><strong>Kiểm soát hiển thị công khai:</strong> Mọi cầu thủ có quyền bật/tắt chế độ công khai hồ sơ, ẩn số áo, ảnh đại diện hoặc thông số cá nhân ngay trong phần cài đặt hồ sơ. Thông tin liên hệ nội bộ và sổ quỹ chỉ hiển thị cho thành viên có thẩm quyền trong CLB.</li>
+                <li><strong>Chuyển dữ liệu ra nước ngoài:</strong> Do hệ thống sử dụng hạ tầng điện toán đám mây/CDN và dịch vụ AI quốc tế (như hạ tầng container, cơ sở dữ liệu đám mây, Google Gemini Vision khi kích hoạt), một phần dữ liệu kỹ thuật hoặc ảnh xử lý có thể được truyền tải và lưu trữ tại máy chủ đặt ngoài lãnh thổ Việt Nam trên cơ sở mã hóa đường truyền (HTTPS/TLS) và tuân thủ nghĩa vụ đánh giá tác động chuyển dữ liệu xuyên biên giới theo pháp luật Việt Nam.</li>
+                <li>Xball <strong>tuyệt đối không bán, cho thuê hoặc trao đổi dữ liệu cá nhân</strong> của người dùng cho mục đích thương mại trái phép.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>4. Bảo vệ dữ liệu của người dưới 16 tuổi</h2>
+            <p>Dịch vụ Xball hướng tới người dùng từ đủ 16 tuổi trở lên. Người dùng dưới 16 tuổi chỉ được đăng ký và cung cấp dữ liệu cá nhân khi có sự đồng ý và giám sát của cha, mẹ hoặc người giám hộ hợp pháp theo quy định của Luật Bảo vệ dữ liệu cá nhân. Nếu phát hiện dữ liệu của trẻ em được thu thập khi chưa có sự đồng ý hợp lệ, Xball sẽ lập tức khóa và xóa bỏ dữ liệu theo yêu cầu.</p>
+        </section>
+
+        <section class="editor-section">
+            <h2>5. Thời hạn lưu trữ &amp; Biện pháp bảo mật</h2>
+            <ul>
+                <li>Dữ liệu tài khoản được lưu trữ trong suốt thời gian tài khoản còn hoạt động. Khi bạn yêu cầu xóa tài khoản, dữ liệu cá nhân định danh sẽ được xóa hoặc khử nhận dạng trong vòng tối đa 30 ngày (trừ nhật ký an ninh mạng hoặc dữ liệu giao dịch bắt buộc lưu giữ theo quy định pháp luật hiện hành).</li>
+                <li><strong>Biện pháp kỹ thuật:</strong> Mã hóa đường truyền HTTPS/TLS &amp; HSTS, băm mật khẩu chuẩn ASP.NET Core Identity (PBKDF2), cookie gắn cờ <code>HttpOnly</code> &amp; <code>Secure</code>, chống tấn công CSRF/XSS/SSRF, giới hạn tần suất truy cập (Rate Limiting), khóa tạm thời chống dò mật khẩu và phân quyền kiểm soát truy cập theo vai trò (RBAC).</li>
+                <li><strong>Cảnh báo rủi ro:</strong> Không có hệ thống trực tuyến nào an toàn tuyệt đối 100%. Trong trường hợp phát sinh sự cố lộ lọt dữ liệu cá nhân, Xball cam kết thông báo cho cơ quan chức năng có thẩm quyền (Bộ Công an / Cục A05) trong thời hạn 72 giờ và thông báo kịp thời tới người dùng bị ảnh hưởng.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>6. Quyền của Chủ thể Dữ liệu &amp; Kênh tiếp nhận</h2>
+            <p>Theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 13/2023/NĐ-CP, bạn có đầy đủ các quyền: (1) Quyền được biết; (2) Quyền đồng ý; (3) Quyền truy cập, xem và chỉnh sửa; (4) Quyền rút lại sự đồng ý; (5) Quyền yêu cầu xóa, hủy hoặc khử nhận dạng dữ liệu; (6) Quyền hạn chế xử lý; (7) Quyền yêu cầu cung cấp dữ liệu của chính mình; (8) Quyền phản đối xử lý dữ liệu; (9) Quyền khiếu nại, tố cáo, khởi kiện; (10) Quyền yêu cầu bồi thường thiệt hại; (11) Quyền tự bảo vệ.</p>
+            <p><strong>Đầu mối phụ trách Bảo vệ dữ liệu cá nhân (DPO) &amp; Thông tin Đơn vị quản lý:</strong><br />
+            Đơn vị vận hành: <strong>@legal.EntityName</strong><br />
+            Mã số doanh nghiệp / MST: <code>@legal.TaxCode</code> · Địa chỉ: @legal.Address<br />
+            Người đại diện: @legal.LegalRepresentative · Hotline: @legal.Hotline<br />
+            Email DPO &amp; Bảo vệ dữ liệu: <code>@legal.PrivacyEmail</code> · Pháp chế: <code>@legal.LegalEmail</code><br />
+            Thời hạn phản hồi yêu cầu hợp lệ: trong vòng <strong>72 giờ làm việc</strong> kể từ khi xác minh danh tính người yêu cầu.</p>
+        </section>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <a asp-controller="Home" asp-action="Terms" class="btn btn-arena-primary">Xem Điều khoản sử dụng</a>
+            <a asp-controller="Home" asp-action="Disclaimer" class="btn btn-arena-outline">Tuyên bố miễn trừ trách nhiệm</a>
+            <a asp-controller="Teams" asp-action="Index" class="btn btn-arena-outline">Về đội của tôi <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+        </div>
+    </article>
+</div>

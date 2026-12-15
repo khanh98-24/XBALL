@@ -1,0 +1,79 @@
+@inject AloBall.Web.Security.ISystemSettingsService SettingsService
+@{
+    ViewData["Title"] = "Tuyên bố Miễn trừ Trách nhiệm & Báo cáo Vi phạm";
+    var legal = await SettingsService.GetEffectiveSettingsAsync();
+}
+
+<header class="page-heading">
+    <div>
+        <span class="eyebrow">AN TOÀN SÂN CỎ &amp; GIỚI HẠN PHÁP LÝ · PHIÊN BẢN @legal.CurrentPolicyVersion</span>
+        <h1>Tuyên bố Miễn trừ Trách nhiệm</h1>
+        <p>Phân định rõ phạm vi trách nhiệm của nền tảng công nghệ Xball đối với hoạt động thi đấu thực tế, tài chính nội bộ và đối tác bên thứ ba.</p>
+    </div>
+</header>
+
+<div class="creation-layout">
+    <aside class="creation-story">
+        <h2>Rõ vai trò.<br />Tránh rủi ro<br />cho mọi bên.</h2>
+        <p>Xball cung cấp công cụ công nghệ hỗ trợ quản lý và kết nối; các hoạt động thực địa và giao dịch trực tiếp do các bên tự thỏa thuận và chịu trách nhiệm.</p>
+        <div class="mt-4 d-flex flex-column gap-2 small">
+            <a asp-controller="Home" asp-action="Terms" class="text-decoration-none"><i data-lucide="file-text" class="me-1" aria-hidden="true"></i> Điều khoản sử dụng</a>
+            <a asp-controller="Home" asp-action="Privacy" class="text-decoration-none"><i data-lucide="shield-check" class="me-1" aria-hidden="true"></i> Chính sách bảo vệ dữ liệu</a>
+        </div>
+    </aside>
+
+    <article class="editor-panel">
+        <section class="editor-section">
+            <h2>1. Miễn trừ trách nhiệm về Chấn thương &amp; An toàn thể chất</h2>
+            <p>Bóng đá là môn thể thao đối kháng có rủi ro tiềm ẩn về chấn thương cơ xương khớp, va chạm thể chất và sức khỏe tim mạch. Khi tham gia bất kỳ buổi sinh hoạt, trận giao hữu, giải đấu phong trào hoặc lượt đá bù nào được kết nối thông qua Xball, người dùng xác nhận và đồng ý rằng:</p>
+            <ul>
+                <li>Bạn tự nguyện tham gia và tự đánh giá điều kiện sức khỏe, thể lực của bản thân (khuyến nghị tự trang bị bảo hiểm tai nạn thể thao và tuân thủ khởi động kỹ).</li>
+                <li>Xball <strong>không tổ chức trực tiếp trận đấu tại thực địa</strong>, không kiểm soát hành vi thi đấu của từng cá nhân trên sân và <strong>được miễn trừ toàn bộ trách nhiệm pháp lý</strong> đối với mọi thương tích, tai nạn, thiệt hại tài sản hoặc mâu thuẫn xô xát phát sinh trước, trong và sau trận đấu.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>2. Miễn trừ về Quỹ đội &amp; Tính năng Chia tiền sân (VietQR)</h2>
+            <ul>
+                <li>Tính năng quyết toán, chia tiền sân và tạo mã VietQR trên Xball chỉ đóng vai trò <strong>máy tính ghi chép nội bộ và công cụ tạo mã QR chuẩn hóa</strong> trỏ trực tiếp tới tài khoản ngân hàng do Đội trưởng/Thủ quỹ CLB khai báo.</li>
+                <li>Xball <strong>KHÔNG thu hộ, KHÔNG chi hộ, KHÔNG nắm giữ tiền mặt/số dư tiền tệ</strong> và không cung cấp dịch vụ trung gian thanh toán.</li>
+                <li>Người chuyển khoản có trách nhiệm tự kiểm tra chính xác tên chủ tài khoản, số tài khoản và số tiền trên ứng dụng ngân hàng trước khi xác nhận chuyển tiền. Mọi sai sót chuyển nhầm, thất thoát quỹ đội hoặc tranh chấp tài chính giữa các thành viên được giải quyết trực tiếp giữa các bên liên quan.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>3. Miễn trừ đối với Dịch vụ Bên thứ ba (Sân bóng, Trọng tài, Cầu thủ đá bù, Giải đấu)</h2>
+            <ul>
+                <li><strong>Cụm sân bóng &amp; Flash Deals:</strong> Chất lượng mặt cỏ, hệ thống chiếu sáng, bãi giữ xe, giá cước thực tế và chính sách hoàn/hủy sân thuộc trách nhiệm trực tiếp của Chủ sân / Đơn vị kinh doanh sân bóng.</li>
+                <li><strong>Trọng tài phong trào:</strong> Trọng tài là cá nhân/đối tác độc lập; Xball không can thiệp vào quyết định chuyên môn trên sân và không chịu trách nhiệm thay cho sai sót nhận định hoặc sự cố bất khả kháng của trọng tài.</li>
+                <li><strong>Mượn cầu thủ / Đá bù:</strong> Mọi thỏa thuận chia sẻ tiền sân hoặc hỗ trợ chi phí đi lại giữa CLB và cầu thủ đá bù là giao dịch dân sự tự nguyện giữa hai bên; Xball không phải là bên sử dụng lao động hay đại lý môi giới lao động.</li>
+                <li><strong>Giải đấu phong trào do người dùng khởi tạo:</strong> Cá nhân/CLB tạo giải chịu hoàn toàn trách nhiệm pháp lý về thủ tục xin phép/thông báo tổ chức giải thể thao quần chúng (nếu thuộc diện quy định của Luật Thể dục thể thao), công tác y tế, an ninh và lệ phí/giải thưởng của giải đấu.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>4. Miễn trừ về Chỉ số, Xếp hạng &amp; Bản quyền bên thứ ba</h2>
+            <ul>
+                <li>Thẻ chỉ số cầu thủ, kỹ năng PlayStyle, điểm Sao Xball và đề xuất chia đội bằng thuật toán chỉ mang tính chất giải trí, tham khảo phong trào, không có giá trị chứng nhận chuyên môn hay thương mại.</li>
+                <li>Dữ liệu bản đồ, chỉ đường và dịch vụ bên thứ ba (OpenStreetMap, VietQR, v.v.) có thể có sai số địa lý hoặc gián đoạn ngoài tầm kiểm soát của Xball.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>5. Kênh Tiếp nhận Khiếu nại &amp; Gỡ bỏ vi phạm khẩn cấp (24 giờ)</h2>
+            <p>Nếu bạn phát hiện bất kỳ nội dung nào trên Xball có dấu hiệu xâm phạm quyền sở hữu trí tuệ, xúc phạm danh dự nhân phẩm, tiết lộ thông tin cá nhân trái phép hoặc vi phạm pháp luật Việt Nam, vui lòng gửi thông báo kèm đường dẫn URL và tài liệu chứng minh về:</p>
+            <ul>
+                <li><strong>Đơn vị vận hành:</strong> @legal.EntityName (MST: <code>@legal.TaxCode</code> — @legal.Address)</li>
+                <li><strong>Email Pháp chế &amp; Xử lý vi phạm:</strong> <code>@legal.LegalEmail</code></li>
+                <li><strong>Email Bảo mật &amp; Báo cáo lỗ hổng (Responsible Disclosure):</strong> <code>@legal.SecurityEmail</code></li>
+                <li><strong>Cam kết xử lý:</strong> Xác nhận tiếp nhận và tạm ẩn/gỡ bỏ nội dung vi phạm rõ ràng trong vòng <strong>24 giờ</strong>.</li>
+            </ul>
+        </section>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <a asp-controller="Home" asp-action="Terms" class="btn btn-arena-primary">Điều khoản sử dụng</a>
+            <a asp-controller="Home" asp-action="Privacy" class="btn btn-arena-outline">Chính sách Bảo vệ Dữ liệu</a>
+            <a asp-controller="Home" asp-action="Explore" class="btn btn-arena-outline">Về trang khám phá <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+        </div>
+    </article>
+</div>

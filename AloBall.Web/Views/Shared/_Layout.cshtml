@@ -1,0 +1,331 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+@inject AloBall.Web.Security.ISystemSettingsService SettingsService
+@inject AloBall.Web.Services.ITeamAuthorizationService TeamAuth
+@{
+    var csrfTokens = Antiforgery.GetAndStoreTokens(Context);
+    var liveSettings = await SettingsService.GetEffectiveSettingsAsync();
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var accountRole = !string.IsNullOrEmpty(currentUserId) ? await TeamAuth.GetAccountRoleAsync(currentUserId) : null;
+    var hasAdminAccess = accountRole == AloBall.Web.Security.AdminRoles.Admin;
+    var canCreateTeam = string.IsNullOrEmpty(currentUserId) || accountRole is AloBall.Web.Security.AdminRoles.Admin or AloBall.Web.Security.AdminRoles.TeamLeader;
+    var accountRoleTitle = accountRole != null ? AloBall.Web.Security.AdminRoles.GetVietnameseTitle(accountRole) : string.Empty;
+    var section = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Home";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
+    var sectionName = section switch { "Teams" => "Đội bóng", "Matches" => "Thi đấu", "Attendance" => "Sinh hoạt", "FireKeeping" => "Giữ Lửa", "Matchmaking" => "Kết nối", "LoanMarket" => "Mượn cầu thủ", "Concierge" => "Thi đấu trọn gói", "Leaderboard" => "Bảng xếp hạng", "Tournaments" => "Giải đấu", "PartnerPortal" => "Đối tác B2B", "Account" => "Tài khoản", "Admin" => "Quản trị", "Sheets" => "Dữ liệu đội", "Contact" => "Đặt sân & Trọng tài", _ => "Khám phá" };
+    var isClubGroup = section is "Home" or "Teams" or "Attendance" or "Matches" or "FireKeeping" or "Sheets";
+    var isPlayGroup = section is "Matchmaking" or "LoanMarket" or "Tournaments" or "Leaderboard";
+    var isServiceGroup = section is "Concierge" or "Contact" or "PartnerPortal";
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<script>
+/* Instant theme restore — runs before paint */
+(function(){var t=localStorage.getItem('aloball-theme');if(!t)t='dark';document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<head>
+    <meta charset="utf-8" />
+    <meta name="csrf-token" content="@csrfTokens.RequestToken" />
+    <meta name="google-site-verification" content="-Wpun908RRJZ5yIvDFFUUW2pOR_T7dLRAJB-jdr0MnM" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@ViewData["Title"] · Xball</title>
+    <meta name="theme-color" content="#05080B" />
+    <link rel="manifest" href="~/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="alternate icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/icon-192.png" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/arena.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/fc27-cards.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/fc27-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/playstyles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/aloball-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/aloball-night.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="arena-app page-@(section.ToLowerInvariant()) view-@(action.ToLowerInvariant())" data-authenticated="@(User.Identity?.IsAuthenticated == true ? "true" : "false")">
+    <a class="skip-link" href="#main-content">Đến nội dung chính</a>
+    <aside class="arena-sidebar" id="arenaSidebar" aria-label="Điều hướng chính">
+        <a class="arena-brand" asp-controller="Home" asp-action="Index">
+            <span class="brand-symbol">
+                <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M16 2 4 6.5V15c0 7.2 5 12.2 12 15 7-2.800 12-7.800 12-15V6.500z" fill="#064E3B"/><circle cx="16" cy="15.500" r="7" fill="#fff"/><path d="m16 11.500 3.300 2.400-1.300 3.900h-4l-1.300-3.900z" fill="#064E3B"/><path d="M16 11.500V8.800M19.300 13.900l2.600-.9M18 17.800l1.600 2.300M14 17.800l-1.600 2.300M12.700 13.900l-2.600-.9" stroke="#064E3B" stroke-width="1.200" stroke-linecap="round"/></svg>
+            </span>
+            <span>X<span class="brand-light">BALL</span><small>THE FOOTBALL CLUBHOUSE</small></span>
+        </a>
+        <button class="sidebar-close" type="button" aria-label="Đóng menu"><i data-lucide="x" aria-hidden="true"></i></button>
+        <div class="sidebar-label">SÂN CHƠI CỦA BẠN</div>
+        <nav class="primary-nav primary-nav--tiered" aria-label="Menu ứng dụng">
+            <div class="nav-group @(isClubGroup ? "has-active" : "")" data-nav-group="club">
+                <button class="nav-group-trigger" type="button" aria-expanded="false" aria-controls="navPanelClub">
+                    <span class="nav-group-icon"><i data-lucide="shield" aria-hidden="true"></i></span>
+                    <span class="nav-group-copy">
+                        <strong>CLB &amp; Sân chơi</strong>
+                        <small>Khám phá · Đội · Lịch đấu</small>
+                    </span>
+                    <i data-lucide="chevron-right" class="nav-chevron" aria-hidden="true"></i>
+                </button>
+                <div class="nav-group-panel" id="navPanelClub" role="region" aria-label="CLB và Sân chơi">
+                    <div class="nav-group-card">
+                        <div class="nav-panel-head"><span>CLB &amp; Sân chơi</span><small>3 tính năng</small></div>
+                        <a class="nav-sublink @(section == "Home" ? "active" : "")" asp-controller="Home" asp-action="Explore">
+                            <i data-lucide="compass" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Khám phá sân chơi</strong><small>CLB nổi bật, kèo mới &amp; tin sân cỏ</small></span>
+                        </a>
+                        <a class="nav-sublink @(section is "Teams" or "Attendance" or "Matches" or "FireKeeping" or "Sheets" ? "active" : "")" asp-controller="Teams" asp-action="Index">
+                            <i data-lucide="shield" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Đội của tôi</strong><small>Đội hình, điểm danh, thẻ &amp; quỹ</small></span>
+                        </a>
+                        <a class="nav-sublink" href="/kham-pha#lich-dau-ket-qua">
+                            <i data-lucide="calendar" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Lịch đấu &amp; kết quả</strong><small>Trận sắp đá &amp; tỉ số toàn hệ thống</small></span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="nav-group @(isPlayGroup ? "has-active" : "")" data-nav-group="play">
+                <button class="nav-group-trigger" type="button" aria-expanded="false" aria-controls="navPanelPlay">
+                    <span class="nav-group-icon"><i data-lucide="swords" aria-hidden="true"></i></span>
+                    <span class="nav-group-copy">
+                        <strong>Cáp kèo &amp; Thi đấu</strong>
+                        <small>Đối · Mượn · Giải · BXH</small>
+                    </span>
+                    <i data-lucide="chevron-right" class="nav-chevron" aria-hidden="true"></i>
+                </button>
+                <div class="nav-group-panel" id="navPanelPlay" role="region" aria-label="Cáp kèo và Thi đấu">
+                    <div class="nav-group-card">
+                        <div class="nav-panel-head"><span>Cáp kèo &amp; Thi đấu</span><small>4 tính năng</small></div>
+                        <a class="nav-sublink @(section == "Matchmaking" ? "active" : "")" asp-controller="Matchmaking" asp-action="Index" title="Cáp kèo cân trình · Đăng hoặc nhận đối giao lưu nhanh">
+                            <i data-lucide="swords" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Tìm đối giao lưu</strong><small>Bắt đối cân trình &amp; lọc gu đá</small></span>
+                        </a>
+                        <a class="nav-sublink @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index" title="Mượn cầu thủ đá bù 1 chạm hoặc đăng lịch đi đá ké">
+                            <i data-lucide="user-plus" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Mượn cầu thủ</strong><small>Tìm người đá bù &amp; nhận đá lẻ</small></span>
+                        </a>
+                        <a class="nav-sublink @(section == "Tournaments" ? "active" : "")" asp-controller="Tournaments" asp-action="Index">
+                            <i data-lucide="git-fork" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Giải đấu Phủi Mini</strong><small>Tạo giải League/Cup &amp; Vua phá lưới</small></span>
+                        </a>
+                        <a class="nav-sublink @(section == "Leaderboard" ? "active" : "")" asp-controller="Leaderboard" asp-action="Index" title="Bảng xếp hạng Sao Xball · Thắng +3 sao, Hòa +1 sao">
+                            <i data-lucide="trophy" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Bảng xếp hạng Sao</strong><small>Xball Stars 3/1/0 &amp; đối đầu</small></span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="nav-group @(isServiceGroup ? "has-active" : "")" data-nav-group="service">
+                <button class="nav-group-trigger" type="button" aria-expanded="false" aria-controls="navPanelService">
+                    <span class="nav-group-icon"><i data-lucide="map-pin" aria-hidden="true"></i></span>
+                    <span class="nav-group-copy">
+                        <strong>Sân &amp; Dịch vụ</strong>
+                        <small>Trọn gói · Đặt sân · Đối tác</small>
+                    </span>
+                    <i data-lucide="chevron-right" class="nav-chevron" aria-hidden="true"></i>
+                </button>
+                <div class="nav-group-panel" id="navPanelService" role="region" aria-label="Sân và Dịch vụ">
+                    <div class="nav-group-card">
+                        <div class="nav-panel-head"><span>Sân &amp; Dịch vụ</span><small>3 tính năng</small></div>
+                        <a class="nav-sublink @(section == "Concierge" ? "active" : "")" asp-controller="Concierge" asp-action="Index">
+                            <i data-lucide="layers" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Thi đấu trọn gói</strong><small>Ghép đối + đặt sân + trọng tài A–Z</small></span>
+                        </a>
+                        <a class="nav-sublink @(section == "Contact" ? "active" : "")" asp-controller="Contact" asp-action="Index">
+                            <i data-lucide="map-pin" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Đặt sân &amp; Trọng tài</strong><small>Danh bạ sân &amp; điều phối trọng tài</small></span>
+                        </a>
+                        <a class="nav-sublink @(section == "PartnerPortal" ? "active" : "")" asp-controller="PartnerPortal" asp-action="Index" title="Săn sân trống giờ chót giá ưu đãi 1 chạm">
+                            <i data-lucide="store" aria-hidden="true"></i>
+                            <span class="nav-subcopy"><strong>Đối tác B2B &amp; Flash Deals</strong><small>Chủ sân, trọng tài &amp; săn sân giờ chót</small></span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="sidebar-label sidebar-label--sub">TRUY CẬP NHANH</div>
+        <div class="sidebar-quick" aria-label="Lối tắt nhanh">
+            <a class="sidebar-quick-tile @(section == "Matchmaking" ? "active" : "")" asp-controller="Matchmaking" asp-action="Index" title="Cáp kèo cân trình · Đăng hoặc nhận đối giao lưu nhanh">
+                <span>Cáp kèo</span>
+                <span class="tile-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="sidebar-quick-tile @(section == "PartnerPortal" ? "active" : "")" asp-controller="PartnerPortal" asp-action="Index" title="Săn sân trống giờ chót giá ưu đãi 1 chạm">
+                <span>Flash Deals</span>
+                <em class="tile-hot" aria-hidden="true"></em>
+            </a>
+            <a class="sidebar-quick-tile @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index" title="Mượn cầu thủ đá bù 1 chạm hoặc đăng lịch đi đá ké">
+                <span>Đá ké</span>
+                <span class="tile-arrow" aria-hidden="true">↗</span>
+            </a>
+            <button type="button" class="sidebar-quick-tile border-0" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal" title="Chia tiền sân &amp; Tạo mã VietQR gửi nhóm Zalo trong 5 giây">
+                <span>Chia VietQR</span>
+                <span class="tile-arrow" aria-hidden="true">↗</span>
+            </button>
+        </div>
+
+        @if (User.Identity?.IsAuthenticated != true)
+        {
+            <div class="sidebar-callout">
+                <span class="eyebrow">MỘT ĐỘI. MỘT ĐAM MÊ.</span>
+                <h2>Ra sân mỗi tuần, gọn trong 1 chạm.</h2>
+                <p>Điểm danh Zalo, chia tiền sân VietQR &amp; Miniface cầu thủ.</p>
+                @if (canCreateTeam)
+                {
+                    <a asp-controller="Teams" asp-action="Create">Tạo đội bóng ngay <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+                }
+                else
+                {
+                    <a asp-controller="LoanMarket" asp-action="Index">Tìm kèo đá ké ngay <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+                }
+            </div>
+
+            <div class="sidebar-pulse" aria-label="Phạm vi hỗ trợ Xball">
+                <span>Toàn quốc · 63 tỉnh</span>
+                <span>VietQR · Zalo</span>
+            </div>
+        }
+
+        <div class="sidebar-foot"><span class="status-dot"></span> Bóng đá kết nối chúng ta.<small>XBALL / EST. 2026</small></div>
+    </aside>
+    <button class="sidebar-scrim" aria-label="Đóng điều hướng" type="button" tabindex="-1"></button>
+    <div class="arena-shell">
+        <header class="arena-topbar">
+            <div class="topbar-path">
+                <button class="menu-trigger" type="button" aria-controls="arenaSidebar" aria-expanded="false" aria-label="Mở menu Thêm"><i data-lucide="menu" aria-hidden="true"></i><span class="mobile-more-label">Thêm</span></button>
+                <span class="topbar-wordmark d-lg-none">XBALL<span>®</span></span>
+                <button class="ab-theme-toggle" type="button" aria-label="Chuyển giao diện sáng/tối" title="Sáng / Tối">
+                    <i data-lucide="sun" class="ab-theme-icon--light" aria-hidden="true"></i>
+                    <i data-lucide="moon" class="ab-theme-icon--dark" aria-hidden="true"></i>
+                </button>
+                <span class="path-divider d-none d-xl-inline">/</span>
+                <span class="topbar-SectionPill d-none d-xl-inline">@sectionName</span>
+            </div>
+            <div class="topbar-actions">
+                <button type="button" class="ab-cmd-trigger d-none d-md-inline-flex" data-bs-toggle="modal" data-bs-target="#abCommandPaletteModal" title="Tìm nhanh trên Xball (Ctrl+K)">
+                    <i data-lucide="search" aria-hidden="true"></i><span>Tìm nhanh</span><kbd>Ctrl K</kbd>
+                </button>
+                @if (canCreateTeam)
+                {
+                    <a class="topbar-create" asp-controller="Teams" asp-action="Create"><i data-lucide="plus" aria-hidden="true"></i> Tạo đội</a>
+                }
+                @if (User.Identity?.IsAuthenticated == true) {
+                    @if (hasAdminAccess) {
+                        <a class="topbar-admin-pill" asp-controller="Admin" asp-action="Dashboard" title="Mở Xball Command Studio">
+                            <i data-lucide="gauge" aria-hidden="true"></i><span>Admin Studio</span>
+                        </a>
+                    }
+                    <a class="ab-coin-pill" asp-controller="LoanMarket" asp-action="Index" title="XB Coin là điểm uy tín miễn phí dùng bảo chứng kèo và hoàn 100% khi ra sân đúng giờ">
+                        <span>XB Coin</span><b>UY TÍN</b>
+                    </a>
+                    <div class="dropdown">
+                        <button class="account-trigger" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Tài khoản">
+                            <span class="account-monogram">@(string.IsNullOrEmpty(User.Identity.Name) ? "A" : User.Identity.Name[..1].ToUpperInvariant())</span>
+                            <span class="account-name">@User.Identity.Name</span>
+                            <i data-lucide="chevron-down" aria-hidden="true"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li>
+                                <span class="dropdown-header">
+                                    @User.Identity.Name
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">@accountRoleTitle</span>
+                                </span>
+                            </li>
+                            <li><a class="dropdown-item" asp-controller="Teams" asp-action="Index"><i data-lucide="shield-check" class="me-2" aria-hidden="true"></i>Đội của tôi</a></li>
+                            <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i data-lucide="user" class="me-2" aria-hidden="true"></i>Hồ sơ cá nhân</a></li>
+                            @if (hasAdminAccess) {
+                                <li><a class="dropdown-item fw-semibold" asp-controller="Admin" asp-action="Dashboard"><i data-lucide="gauge" class="text-success me-2" aria-hidden="true"></i>Xball Command Studio</a></li>
+                            }
+                            <li><hr class="dropdown-divider" /></li>
+                            <li><form asp-controller="Account" asp-action="Logout" method="post"><button class="dropdown-item text-danger" type="submit"><i data-lucide="log-out" class="me-2" aria-hidden="true"></i>Đăng xuất</button></form></li>
+                        </ul>
+                    </div>
+                } else {
+                    <a class="btn btn-arena-primary" asp-controller="Account" asp-action="Login">Đăng nhập <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+                }
+            </div>
+        </header>
+        @if (liveSettings.BannerEnabled && !string.IsNullOrWhiteSpace(liveSettings.BannerText))
+        {
+            var bannerClass = liveSettings.BannerType == "warning" ? "alert-warning" : (liveSettings.BannerType == "success" ? "alert-success" : "alert-info");
+            <div class="alert @bannerClass rounded-0 border-0 border-bottom mb-0 py-2 px-3 small text-center fw-semibold" role="status">
+                <i data-lucide="megaphone" class="me-2" aria-hidden="true"></i>@liveSettings.BannerText
+            </div>
+        }
+        <main id="main-content" class="arena-content">
+            @if (TempData["Success"] != null) { <div class="alert alert-success alert-dismissible fade show" role="status"><i data-lucide="check-circle" class="me-2" aria-hidden="true"></i>@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button></div> }
+            @if (TempData["Error"] != null) { <div class="alert alert-danger alert-dismissible fade show" role="alert"><i data-lucide="alert-triangle" class="me-2" aria-hidden="true"></i>@TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button></div> }
+            @await Html.PartialAsync("_FeatureMiniGuide")
+            @RenderBody()
+        </main>
+        <footer class="arena-footer">
+            <a asp-controller="Home" asp-action="Index">XBALL<span>®</span></a>
+            <span>Đam mê trên sân. Kết nối ngoài sân.</span>
+            <a asp-controller="Home" asp-action="Explore">Khám phá</a>
+            <a asp-controller="Home" asp-action="Terms">Điều khoản sử dụng</a>
+            <a asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a>
+            <a asp-controller="Home" asp-action="Disclaimer">Miễn trừ trách nhiệm</a>
+            <small>© @DateTime.Now.Year @liveSettings.EntityName · MST: @liveSettings.TaxCode · DPO: @liveSettings.PrivacyEmail</small>
+        </footer>
+    </div>
+    <nav class="ab-mobile-bottom-nav" aria-label="Điều hướng nhanh trên di động">
+        <a class="ab-mobile-tab @(section == "Teams" || section == "Home" || section == "Attendance" || section == "FireKeeping" || section == "Sheets" ? "active" : "")"
+           asp-controller="@(User.Identity?.IsAuthenticated == true ? "Teams" : "Home")"
+           asp-action="@(User.Identity?.IsAuthenticated == true ? "Index" : "Explore")"
+           aria-label="Khám phá / CLB">
+            <i data-lucide="@(User.Identity?.IsAuthenticated == true ? "shield-check" : "compass")" aria-hidden="true"></i>
+            <span>@(User.Identity?.IsAuthenticated == true ? "CLB" : "Khám phá")</span>
+        </a>
+        <a class="ab-mobile-tab @(section == "Matchmaking" || section == "Matches" ? "active" : "")"
+           asp-controller="Matchmaking" asp-action="Index" title="Cáp kèo cân trình · Đăng hoặc nhận đối giao lưu nhanh">
+            <i data-lucide="swords" aria-hidden="true"></i>
+            <span>Cáp kèo</span>
+        </a>
+        <a class="ab-mobile-tab @(section == "LoanMarket" ? "active" : "")"
+           asp-controller="LoanMarket" asp-action="Index" title="Đá ké / Mượn cầu thủ 1 chạm">
+            <i data-lucide="user-plus" aria-hidden="true"></i>
+            <span>Đá ké</span>
+        </a>
+        <a class="ab-mobile-tab @(section == "Contact" || section == "Concierge" ? "active" : "")"
+           asp-controller="Contact" asp-action="Index" title="Danh bạ sân bóng &amp; Trọng tài">
+            <i data-lucide="map-pin" aria-hidden="true"></i>
+            <span>Đặt sân</span>
+        </a>
+        <a class="ab-mobile-tab @(section == "Leaderboard" ? "active" : "")"
+           asp-controller="Leaderboard" asp-action="Index" title="Bảng xếp hạng Sao Xball · Thắng +3 sao, Hòa +1 sao">
+            <i data-lucide="trophy" aria-hidden="true"></i>
+            <span>BXH Sao</span>
+        </a>
+    </nav>
+    @await Html.PartialAsync("_QuickToolsModals")
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script src="~/js/ab-icons.js" asp-append-version="true"></script>
+    <script src="~/js/ab-realtime.js" asp-append-version="true"></script>
+    <script src="~/js/arena.js" asp-append-version="true"></script>
+    <script src="~/js/ai-miniface.js" asp-append-version="true"></script>
+    <script src="~/js/share-card.js" asp-append-version="true"></script>
+    <script src="~/js/fc27-playstyles.js" asp-append-version="true"></script>
+    <script>
+        document.addEventListener('error', function (e) {
+            var img = e.target;
+            if (!img || img.tagName !== 'IMG' || img.dataset.abFallbackDone) return;
+            if (!img.classList.contains('js-fallback-logo') && !img.closest('.club-logo')) return;
+            img.dataset.abFallbackDone = '1';
+            var text = (img.dataset.monogram || img.alt || 'AB').trim().slice(0, 2).toUpperCase() || 'AB';
+            var span = document.createElement('span');
+            span.className = 'ab-img-monogram';
+            span.textContent = text;
+            if (img.style.width) span.style.width = img.style.width;
+            if (img.style.height) span.style.height = img.style.height;
+            if (img.classList.contains('rounded-circle')) span.style.borderRadius = '50%';
+            img.replaceWith(span);
+        }, true);
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

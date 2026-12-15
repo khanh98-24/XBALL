@@ -1,0 +1,264 @@
+@model AloBall.Web.Models.AdminCoinDistributionViewModel
+@using AloBall.Web.Data.Entities
+@{
+    ViewData["Title"] = "Phân Phối XB Coin Cho Đội Trưởng - Platform Admin";
+}
+
+<style>
+    .coin-admin-kpi {
+        border-radius: 16px;
+        padding: 1.15rem 1.25rem;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        background: #ffffff;
+        height: 100%;
+    }
+    [data-theme="dark"] .arena-app .coin-admin-kpi {
+        background: var(--n-glass) !important;
+        border-color: var(--n-line-2) !important;
+    }
+    .coin-admin-kpi__val {
+        font-family: 'Barlow Condensed', 'Be Vietnam Pro', system-ui, sans-serif;
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1.05;
+    }
+    .coin-preset-btn {
+        font-size: 0.74rem;
+        font-weight: 700;
+        padding: 0.2rem 0.5rem;
+        border-radius: 999px;
+    }
+</style>
+
+<div class="page-heading editorial-heading">
+    <div>
+        <span class="eyebrow">QUẢN TRỊ HỆ SINH THÁI XB Coin</span>
+        <h1>Phân phối XB Coin cho Đội trưởng</h1>
+        <p class="text-muted small mb-0">Cấp phát hoặc điều chỉnh số dư XB Coin trực tiếp vào ví của các Chủ tịch / Đội trưởng CLB với lịch sử đối soát minh bạch.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i data-lucide="shield-alert" class="me-1" aria-hidden="true"></i> Quản trị tổng quan
+        </a>
+    </div>
+</div>
+
+<!-- Navigation Tabs for Admin Sections -->
+<div class="d-flex gap-2 border-bottom pb-2 mb-4 flex-wrap">
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Khiếu nại &amp; Blacklist</a>
+    <a asp-action="CoinDistribution" class="btn btn-sm btn-warning text-dark fw-bold"><i data-lucide="coins" class="me-1" aria-hidden="true"></i>Phân phối XB Coin</a>
+    <a asp-action="RefereeRequests" class="btn btn-sm btn-outline-secondary">Hộp thư trọng tài</a>
+    <a asp-action="Referees" class="btn btn-sm btn-outline-secondary">Danh bạ trọng tài</a>
+    <a asp-action="PitchBookingRequests" class="btn btn-sm btn-outline-secondary">Hộp thư đặt sân</a>
+    <a asp-action="PitchVenues" class="btn btn-sm btn-outline-secondary">Danh bạ sân bóng</a>
+</div>
+
+<!-- Summary KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="coin-admin-kpi">
+            <div class="small text-muted fw-semibold mb-1">CLB có Đội trưởng</div>
+            <div class="coin-admin-kpi__val">@Model.TotalTeams</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="coin-admin-kpi">
+            <div class="small text-muted fw-semibold mb-1">Tổng Đội trưởng / Quản lý</div>
+            <div class="coin-admin-kpi__val">@Model.TotalCaptains</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="coin-admin-kpi">
+            <div class="small text-muted fw-semibold mb-1">Tổng XB Coin đã phân phối</div>
+            <div class="coin-admin-kpi__val text-warning">@Model.TotalDistributedCoins.ToString("N0") AB</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="coin-admin-kpi">
+            <div class="small text-muted fw-semibold mb-1"><i data-lucide="book-check" class="text-info me-1" aria-hidden="true"></i>Số lượt phân phối</div>
+            <div class="coin-admin-kpi__val">@Model.TotalTransactions</div>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Distribution Banner -->
+<div class="arena-card p-3 p-md-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h5 class="fw-bold mb-1">Phân phối đồng loạt cho toàn bộ Đội trưởng CLB</h5>
+            <p class="small text-muted mb-0">Cấp 1 lần cho tất cả đội trưởng đại diện mỗi CLB (ví dụ: thưởng mùa giải mới, hỗ trợ cọc chợ mượn quân).</p>
+        </div>
+        <form asp-action="DistributeCoinBulk" method="post" class="d-flex flex-wrap align-items-center gap-2">
+            @Html.AntiForgeryToken()
+            <input type="number" name="amount" class="form-control form-control-sm" style="width: 120px;" min="1" max="50000" value="100" required aria-label="Số XB Coin phát đồng loạt" />
+            <input type="text" name="reason" class="form-control form-control-sm" style="width: 240px;" placeholder="Lý do (VD: Thưởng khai xuân 2026)" />
+            <button type="submit" class="btn btn-sm btn-warning text-dark fw-bold" onclick="return confirm('Xác nhận phân phối XB Coin cho toàn bộ đội trưởng CLB?');">
+                <i data-lucide="send" class="me-1" aria-hidden="true"></i>Phát toàn hệ thống
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Captains Directory & Direct Grant Table -->
+<div class="arena-card p-3 p-md-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h5 class="fw-bold mb-0">Danh sách Đội trưởng &amp; Quản lý CLB (@Model.Captains.Count)</h5>
+        <form method="get" asp-action="CoinDistribution" class="d-flex gap-2">
+            <input type="text" name="search" value="@Model.SearchQuery" class="form-control form-control-sm" style="min-width: 240px;" placeholder="Tìm tên đội, tên hoặc email đội trưởng..." />
+            <button type="submit" class="btn btn-sm btn-dark"><i data-lucide="search" class="me-1" aria-hidden="true"></i>Tìm</button>
+            @if (!string.IsNullOrEmpty(Model.SearchQuery))
+            {
+                <a asp-action="CoinDistribution" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+            }
+        </form>
+    </div>
+
+    @if (!Model.Captains.Any())
+    {
+        <div class="text-center py-4 text-muted small bg-light rounded-3">
+            Không tìm thấy đội trưởng nào phù hợp với từ khóa lọc.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>CLB / Khu vực</th>
+                        <th>Đội trưởng / Quản lý</th>
+                        <th>Vai trò</th>
+                        <th class="text-end">Số dư hiện tại</th>
+                        <th style="min-width: 390px;">Phân phối / Điều chỉnh XB Coin</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Captains)
+                    {
+                        var inputId = $"coinAmt_{row.TeamId:N}_{row.CaptainUserId.GetHashCode():X}";
+                        <tr>
+                            <td>
+                                <div class="fw-bold">@row.TeamName</div>
+                                @if (!string.IsNullOrEmpty(row.ActivityArea))
+                                {
+                                    <small class="text-muted">@row.ActivityArea</small>
+                                }
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@row.CaptainName</div>
+                                <small class="text-muted">@row.CaptainEmail</small>
+                            </td>
+                            <td>
+                                @if (row.Role == TeamRole.Owner)
+                                {
+                                    <span class="badge bg-warning text-dark">Chủ tịch</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-info text-dark">Đội trưởng</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="fw-bold text-warning fs-6">@row.CurrentAbCoinBalance.ToString("N0") AB</div>
+                                @if (row.AdminGrantedTotal != 0)
+                                {
+                                    <small class="text-muted">Admin cấp: @(row.AdminGrantedTotal > 0 ? "+" : "")@row.AdminGrantedTotal.ToString("N0")</small>
+                                }
+                            </td>
+                            <td>
+                                <form asp-action="DistributeCoin" method="post" class="d-flex flex-column gap-1">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="teamId" value="@row.TeamId" />
+                                    <input type="hidden" name="captainUserId" value="@row.CaptainUserId" />
+                                    <input type="hidden" name="search" value="@Model.SearchQuery" />
+                                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                                        <button type="button" class="btn btn-outline-success coin-preset-btn js-coin-preset" data-target="#@inputId" data-val="50">+50</button>
+                                        <button type="button" class="btn btn-outline-success coin-preset-btn js-coin-preset" data-target="#@inputId" data-val="100">+100</button>
+                                        <button type="button" class="btn btn-outline-success coin-preset-btn js-coin-preset" data-target="#@inputId" data-val="500">+500</button>
+                                        <input type="number" id="@inputId" name="amount" class="form-control form-control-sm" style="width: 96px;" min="-100000" max="100000" value="100" required aria-label="Số lượng XB Coin" />
+                                        <input type="text" name="reason" class="form-control form-control-sm flex-grow-1" style="min-width: 130px;" placeholder="Ghi chú cấp coin..." />
+                                        <button type="submit" class="btn btn-sm btn-success fw-bold">
+                                            <i data-lucide="coins" class="me-1" aria-hidden="true"></i>Cấp
+                                        </button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- Audit Log Table -->
+<div class="arena-card p-3 p-md-4">
+    <h5 class="fw-bold mb-3">Lịch sử Admin phân phối XB Coin gần đây</h5>
+    @if (!Model.RecentTransactions.Any())
+    {
+        <div class="text-center py-4 text-muted small bg-light rounded-3">
+            Chưa có giao dịch phân phối XB Coin nào từ Platform Admin.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>CLB</th>
+                        <th>Đội trưởng nhận</th>
+                        <th class="text-end">Số lượng</th>
+                        <th>Ghi chú &amp; Nguồn</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var tx in Model.RecentTransactions)
+                    {
+                        <tr>
+                            <td><small class="text-muted">@tx.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small></td>
+                            <td><strong>@tx.TeamName</strong></td>
+                            <td>
+                                <div>@tx.CaptainName</div>
+                                @if (!string.IsNullOrEmpty(tx.CaptainEmail))
+                                {
+                                    <small class="text-muted">@tx.CaptainEmail</small>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (tx.Points >= 0)
+                                {
+                                    <span class="badge bg-success">+@tx.Points.ToString("N0") AB</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">@tx.Points.ToString("N0") AB</span>
+                                }
+                            </td>
+                            <td><small>@tx.Reason</small></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.js-coin-preset').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var targetSel = btn.getAttribute('data-target');
+                    var val = btn.getAttribute('data-val');
+                    var input = targetSel ? document.querySelector(targetSel) : null;
+                    if (input && val) {
+                        input.value = val;
+                        input.focus();
+                    }
+                });
+            });
+        });
+    </script>
+}

@@ -1,0 +1,32 @@
+{
+  "name": "XBALL - Nền tảng Đội bóng",
+  "short_name": "XBALL",
+  "description": "Nền tảng quản lý đội bóng, điểm danh thông minh và bắt đối giao lưu phong trào",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f7f2",
+  "theme_color": "#064E3B",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+@* Global Quick Utility Modals: Instant Pitch Split + VietQR Calculator & Ctrl+K Command Palette *@
+<div class="modal fade" id="abQuickSplitModal" tabindex="-1" aria-labelledby="abQuickSplitTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white rounded-top-4">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0 d-flex align-items-center gap-2" id="abQuickSplitTitle">
+                        <i data-lucide="qr-code" class="text-success flex-shrink-0" aria-hidden="true"></i>
+                        <span>Chia tiền sân &amp; Tạo VietQR (1 chạm)</span>
+                    </h5>
+                    <div class="small text-white-50">Tính ngay tiền mỗi người · Tự động tạo mã VietQR · Copy hóa đơn gửi thẳng nhóm Zalo</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4">
+                <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Mẫu chia sân nhanh">
+                    <button type="button" class="btn btn-sm btn-outline-success js-split-preset" data-pitch="300000" data-water="50000" data-players="10" data-ratio="100"><i data-lucide="graduation-cap" class="me-1" aria-hidden="true"></i>Học sinh · Sân 5 (35k)</button>
+                    <button type="button" class="btn btn-sm btn-outline-success js-split-preset" data-pitch="800000" data-water="110000" data-players="14" data-ratio="100"><i data-lucide="building" class="me-1" aria-hidden="true"></i>Văn phòng · Sân 7 (65k)</button>
+                    <button type="button" class="btn btn-sm btn-outline-success js-split-preset" data-pitch="450000" data-water="80000" data-players="10" data-ratio="100">Sân 5 · 10 người</button>
+                    <button type="button" class="btn btn-sm btn-outline-success js-split-preset" data-pitch="650000" data-water="100000" data-players="14" data-ratio="100">Sân 7 · 14 người</button>
+                    <button type="button" class="btn btn-sm btn-outline-success js-split-preset" data-pitch="700000" data-water="100000" data-players="8" data-ratio="50">Đá đối 50/50 · 8 người/đội</button>
+                    <button type="button" class="btn btn-sm btn-outline-success js-split-preset" data-pitch="700000" data-water="100000" data-players="9" data-ratio="60">Thua 60/40 · 9 người</button>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-lg-7">
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label for="abSplitMatchLabel" class="form-label small fw-bold mb-1">Tên sân / Trận đấu</label>
+                                <input id="abSplitMatchLabel" type="text" class="form-control form-control-sm" value="Kèo tối nay" placeholder="VD: Sân Thành Phát · 19h30" />
+                            </div>
+                            <div class="col-6">
+                                <label for="abSplitPitchFee" class="form-label small fw-bold mb-1">Tiền sân (VNĐ)</label>
+                                <input id="abSplitPitchFee" type="number" class="form-control form-control-sm" value="650000" min="0" step="1000" />
+                                <div id="abSplitPitchErr" class="invalid-feedback small">Tiền sân không được âm.</div>
+                            </div>
+                            <div class="col-6">
+                                <label for="abSplitWaterFee" class="form-label small fw-bold mb-1">Nước / Bóng / Áo (VNĐ)</label>
+                                <input id="abSplitWaterFee" type="number" class="form-control form-control-sm" value="0" min="0" step="1000" />
+                                <div id="abSplitWaterErr" class="invalid-feedback small">Phụ phí không được âm.</div>
+                            </div>
+                            <div class="col-6">
+                                <label for="abSplitRefFee" class="form-label small fw-bold mb-1">Trọng tài (VNĐ)</label>
+                                <input id="abSplitRefFee" type="number" class="form-control form-control-sm" value="0" min="0" step="1000" />
+                                <div id="abSplitRefErr" class="invalid-feedback small">Tiền trọng tài không được âm.</div>
+                            </div>
+                            <div class="col-6">
+                                <label for="abSplitRatio" class="form-label small fw-bold mb-1">Tỷ lệ đội bạn trả</label>
+                                <select id="abSplitRatio" class="form-select form-select-sm">
+                                    <option value="100" selected>100% (Đá nội bộ / tự trả)</option>
+                                    <option value="50">50% (Chia đối 50/50)</option>
+                                    <option value="60">60% (Kèo 60/40)</option>
+                                    <option value="40">40% (Kèo 40/60)</option>
+                                    <option value="70">70% (Kèo 70/30)</option>
+                                    <option value="30">30% (Kèo 30/70)</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label for="abSplitPlayers" class="form-label small fw-bold mb-1">Số cầu thủ chia tiền</label>
+                                <div class="input-group input-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary" id="abSplitPlayersDec" aria-label="Giảm 1 người">−</button>
+                                    <input id="abSplitPlayers" type="number" class="form-control text-center fw-bold" value="14" min="1" max="50" />
+                                    <button type="button" class="btn btn-outline-secondary" id="abSplitPlayersInc" aria-label="Tăng 1 người">+</button>
+                                </div>
+                                <div id="abSplitPlayersErr" class="text-danger small mt-1 d-none"></div>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check form-switch small">
+                                    <input class="form-check-input" type="checkbox" id="abSplitRoundUp1000" />
+                                    <label class="form-check-label text-muted" for="abSplitRoundUp1000">
+                                        Làm tròn lên 1.000đ/người (phần chênh lệch ghi rõ dư vào quỹ đội)
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-12 pt-2 border-top mt-2">
+                                <div class="small fw-bold text-success mb-1"><i data-lucide="landmark" class="me-1" aria-hidden="true"></i>Tạo mã VietQR thu quỹ (lưu sẵn trên máy của bạn)</div>
+                            </div>
+                            <div class="col-5">
+                                <select id="abSplitBank" class="form-select form-select-sm" aria-label="Chọn ngân hàng">
+                                    <option value="MB">MB Bank</option>
+                                    <option value="VCB">Vietcombank</option>
+                                    <option value="TCB">Techcombank</option>
+                                    <option value="ACB">ACB</option>
+                                    <option value="BIDV">BIDV</option>
+                                    <option value="VPB">VPBank</option>
+                                    <option value="TPB">TPBank</option>
+                                    <option value="ICB">VietinBank</option>
+                                    <option value="VIB">VIB</option>
+                                    <option value="MSB">MSB</option>
+                                </select>
+                            </div>
+                            <div class="col-7">
+                                <div class="input-group input-group-sm">
+                                    <input id="abSplitAccount" type="text" class="form-control form-control-sm" placeholder="Nhập STK của thủ quỹ..." inputmode="numeric" autocomplete="off" />
+                                    <button type="button" class="btn btn-outline-secondary" id="abSplitClearAcc" title="Xóa số tài khoản đã lưu" aria-label="Xóa số tài khoản"><i data-lucide="x" aria-hidden="true"></i></button>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <input id="abSplitHolder" type="text" class="form-control form-control-sm" placeholder="Tên chủ tài khoản (VD: NGUYEN MINH QUAN)" autocomplete="off" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-lg-5 d-flex flex-column justify-content-between">
+                        <div class="ab-split-summary text-center p-3 rounded-4">
+                            <div id="abSplitContextNote" class="small text-info mb-2 d-none"></div>
+                            <div class="small text-uppercase fw-bold text-success" style="letter-spacing:.08em;">MỖI THÀNH VIÊN ĐÓNG</div>
+                            <div class="display-6 fw-bold text-white my-1" id="abSplitPerPerson">46.429đ</div>
+                            <div class="small text-white-50 mb-1" id="abSplitBreakdown">Tổng đội trả: 650.000đ · Chia 14 người</div>
+                            <div class="small text-warning mb-2 d-none" id="abSplitRoundingNote"></div>
+                            <div id="abSplitQrBox" class="mt-2 d-none">
+                                <img id="abSplitQrImg" alt="Mã VietQR chuyển khoản chia tiền sân" class="img-fluid rounded-3 bg-white p-1 mb-2" style="max-height:200px;" loading="lazy" />
+                                <div id="abSplitQrOfflineHint" class="small text-warning mb-2 d-none"><i data-lucide="info" class="me-1" aria-hidden="true"></i>Không tải được ảnh QR lúc này — vẫn copy hóa đơn + STK bên dưới để chuyển nhanh!</div>
+                                <div id="abSplitBankSummary" class="small text-white fw-semibold px-2 py-1 rounded-3" style="background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.35);"></div>
+                                <a id="abSplitQrOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="small text-success text-decoration-none d-inline-block mt-1">
+                                    <i data-lucide="external-link" class="me-1" aria-hidden="true"></i>Mở ảnh VietQR toàn màn hình
+                                </a>
+                            </div>
+                            <div id="abSplitQrPlaceholder" class="small text-white-50 py-3 px-2 rounded-3 mt-2" style="border:1px dashed rgba(16,185,129,.35);">
+                                <i data-lucide="qr-code" class="fs-3 d-block text-success mb-1" aria-hidden="true"></i>
+                                Nhập <strong>Số tài khoản thủ quỹ</strong> bên trái để hiện mã VietQR điền sẵn đúng số tiền mỗi người (tuyệt đối không dùng STK mẫu).
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2 mt-3">
+                            <button type="button" class="btn btn-arena-primary fw-bold" id="abSplitCopyZalo">
+                                <i data-lucide="clipboard-check" class="me-1" aria-hidden="true"></i> Copy hóa đơn gửi nhóm Zalo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="abCommandPaletteModal" tabindex="-1" aria-labelledby="abCommandPaletteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+            <div class="p-3 border-bottom d-flex align-items-center gap-2">
+                <i data-lucide="search" class="text-success fs-5" aria-hidden="true"></i>
+                <input id="abCmdInput" type="search" class="form-control border-0 shadow-none bg-transparent" placeholder="Tìm nhanh kèo đá ké, sân bóng, công cụ... (gõ tên quận rồi chọn)" autocomplete="off" aria-label="Tìm nhanh trên Xball" />
+                <kbd class="small px-2 py-1 rounded border text-muted d-none d-sm-inline">ESC</kbd>
+            </div>
+            <div class="p-2" id="abCmdList" role="listbox" aria-label="Lối tắt nhanh Xball">
+                <div class="px-2 py-1 small fw-bold text-muted text-uppercase" style="font-size:.7rem;letter-spacing:.08em;">Lối tắt phổ biến trên Xball</div>
+                <a class="ab-cmd-item" href="/LoanMarket?quickFilter=urgent" data-keywords="da ke muon quan sos hom nay thieu nguoi">
+                    <span><i data-lucide="zap" class="text-danger me-2" aria-hidden="true"></i><strong>Đá ké SOS hôm nay</strong> <small class="text-muted">Đội thiếu người gọi quân</small></span>
+                    <i data-lucide="arrow-right" aria-hidden="true"></i>
+                </a>
+                <a class="ab-cmd-item" href="/Matchmaking?quick=tonight" data-keywords="cap keo tim doi toi nay giao huu">
+                    <span><i data-lucide="swords" class="text-success me-2" aria-hidden="true"></i><strong>Cáp kèo đối tối nay</strong> <small class="text-muted">Lọc đối cân trình</small></span>
+                    <i data-lucide="arrow-right" aria-hidden="true"></i>
+                </a>
+                <button type="button" class="ab-cmd-item w-100 text-start border-0 bg-transparent" id="abCmdOpenSplit" data-keywords="chia tien san vietqr quy doi hoa don zalo">
+                    <span><i data-lucide="qr-code" class="text-info me-2" aria-hidden="true"></i><strong>Chia tiền sân &amp; Tạo VietQR 1 chạm</strong> <small class="text-muted">Copy gửi Zalo ngay</small></span>
+                    <i data-lucide="arrow-right" aria-hidden="true"></i>
+                </button>
+                <a class="ab-cmd-item" href="/Contact" data-keywords="dat san bong radar ban do trong tai gan day">
+                    <span><i data-lucide="map-pin" class="text-primary me-2" aria-hidden="true"></i><strong>Radar Tìm sân &amp; Trọng tài</strong> <small class="text-muted">Có sẵn giá chia/người</small></span>
+                    <i data-lucide="arrow-right" aria-hidden="true"></i>
+                </a>
+                <a class="ab-cmd-item" href="/Teams" data-keywords="doi cua toi lich ca nhan trung gio clb">
+                    <span><i data-lucide="calendar" class="text-success me-2" aria-hidden="true"></i><strong>Đội của tôi &amp; Lịch nhiều đội</strong> <small class="text-muted">Cảnh báo trùng giờ · Xuất .ics</small></span>
+                    <i data-lucide="arrow-right" aria-hidden="true"></i>
+                </a>
+                <a class="ab-cmd-item" href="/PartnerPortal" data-keywords="flash deals san san gio chot giam gia re">
+                    <span><i data-lucide="flame" class="text-warning me-2" aria-hidden="true"></i><strong>Flash Deals · Săn sân giờ chót</strong> <small class="text-muted">Giảm tới 40%</small></span>
+                    <i data-lucide="arrow-right" aria-hidden="true"></i>
+                </a>
+                <a class="ab-cmd-item" href="/Account/OtpLogin" data-keywords="dang nhap otp email nhanh khong mat khau tao nick">
+                    <span><i data-lucide="key" class="text-warning me-2" aria-hidden="true"></i><strong>Đăng nhập / Tạo nick 10 giây (OTP Email)</strong> <small class="text-muted">Không cần mật khẩu</small></span>
+                    <i data-lucide="arrow-right" aria-hidden="true"></i>
+                </a>
+                <div id="abCmdDynamicSearch" class="d-none border-top mt-2 pt-2">
+                    <div class="px-2 py-1 small fw-bold text-muted text-uppercase" style="font-size:.7rem;letter-spacing:.08em;">Tìm theo từ khóa</div>
+                    <a id="abCmdSearchLoan" class="ab-cmd-item" href="/LoanMarket"><span><i data-lucide="user-plus" class="text-success me-2" aria-hidden="true"></i>Tìm kèo đá ké ở "<strong class="js-cmd-term"></strong>"</span><i data-lucide="arrow-right" aria-hidden="true"></i></a>
+                    <a id="abCmdSearchMatch" class="ab-cmd-item" href="/Matchmaking"><span>Tìm đối giao hữu ở "<strong class="js-cmd-term"></strong>"</span><i data-lucide="arrow-right" aria-hidden="true"></i></a>
+                    <a id="abCmdSearchVenue" class="ab-cmd-item" href="/Contact"><span>Tìm sân bóng "<strong class="js-cmd-term"></strong>"</span><i data-lucide="arrow-right" aria-hidden="true"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="abToastRegion" class="ab-toast-region" aria-live="polite" aria-atomic="true"></div>
+
+<div id="abPwaInstallBar" class="ab-pwa-bar d-none" role="region" aria-label="Cài đặt Xball lên màn hình chính">
+    <div class="d-flex align-items-center gap-2 min-w-0">
+        <img src="/icon-192.png" alt="Xball" width="32" height="32" class="rounded-2 flex-shrink-0" />
+        <div class="min-w-0">
+            <div class="fw-bold small text-truncate">Thêm Xball ra màn hình chính</div>
+            <div class="text-muted" style="font-size:.72rem;">Mở 1 chạm như App · Nhẹ 0MB</div>
+        </div>
+    </div>
+    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+        <button type="button" class="btn btn-sm btn-success fw-bold px-2 py-1" id="abPwaInstallBtn">Cài ngay</button>
+        <button type="button" class="btn btn-sm btn-link text-muted p-1" id="abPwaDismissBtn" aria-label="Ẩn gợi ý"><i data-lucide="x" aria-hidden="true"></i></button>
+    </div>
+</div>

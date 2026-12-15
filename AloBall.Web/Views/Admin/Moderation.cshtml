@@ -1,0 +1,172 @@
+@using AloBall.Web.Data.Entities
+@model AloBall.Web.Models.AdminModerationViewModel
+@{
+    ViewData["Title"] = "Kiểm duyệt 24h & Từ khóa cấm";
+}
+
+<div class="adm-page-head">
+    <div>
+        <div class="adm-eyebrow">TUÂN THỦ NGHỊ ĐỊNH 147/2024/NĐ-CP · NOTICE &amp; TAKEDOWN 24H</div>
+        <h1>Kiểm duyệt Vi phạm &amp; Bộ lọc Từ khóa Động</h1>
+        <p class="text-muted small mb-0">Gỡ bỏ nội dung cá độ/lừa đảo/xúc phạm trong vòng 24 giờ và thêm từ khóa cấm tức thì không cần sửa code.</p>
+    </div>
+    <div class="btn-group btn-group-sm">
+        <a asp-action="Moderation" asp-route-statusFilter="Pending" class="btn @(Model.StatusFilter == "Pending" ? "btn-danger" : "btn-outline-secondary")">Chờ xử lý (@Model.PendingCount)</a>
+        <a asp-action="Moderation" asp-route-statusFilter="Resolved" class="btn @(Model.StatusFilter == "Resolved" ? "btn-success" : "btn-outline-secondary")">Đã xử lý (@Model.ResolvedCount)</a>
+        <a asp-action="Moderation" asp-route-statusFilter="ALL" class="btn @(Model.StatusFilter == "ALL" ? "btn-primary" : "btn-outline-secondary")">Tất cả</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- 24h SLA REPORT QUEUE -->
+    <div class="col-12 col-lg-7">
+        <div class="adm-card">
+            <div class="adm-card-head">
+                <h2>Hàng đợi Báo cáo Vi phạm</h2>
+                <span class="small text-muted">Hiển thị @Model.Reports.Count báo cáo</span>
+            </div>
+
+            @if (Model.Reports.Count == 0)
+            {
+                <div class="p-5 text-center text-muted small">
+                    Không có báo cáo vi phạm nào trong mục này.
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var r in Model.Reports)
+                    {
+                        <div class="list-group-item bg-transparent p-4">
+                            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">
+                                <div class="d-flex gap-2 align-items-center flex-wrap">
+                                    <span class="badge bg-secondary">@r.ReasonCategory</span>
+                                    <span class="badge bg-info-subtle text-info border">@r.TargetType</span>
+                                    @if (r.Status == ContentReportStatus.Pending)
+                                    {
+                                        var slaUrgent = r.SlaHoursRemaining <= 6;
+                                        <span class="badge @(slaUrgent ? "bg-danger" : "bg-warning text-dark") adm-tabular">
+                                            @(r.SlaHoursRemaining > 0 ? $"SLA còn {r.SlaHoursRemaining:0.#}h" : "QUÁ HẠN 24H")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">@r.Status</span>
+                                    }
+                                </div>
+                                <small class="text-muted font-monospace">@r.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                            </div>
+
+                            <div class="fw-bold mb-1">@r.TargetPreview</div>
+                            @if (!string.IsNullOrWhiteSpace(r.Details))
+                            {
+                                <div class="small text-muted mb-2">Nội dung tố cáo: "@r.Details"</div>
+                            }
+                            <div class="small text-muted mb-3">
+                                Người báo cáo: <code>@r.ReporterEmail</code>
+                                @if (!string.IsNullOrWhiteSpace(r.TargetAuthorEmail))
+                                {
+                                    <span class="ms-2">· Tác giả: <code>@r.TargetAuthorEmail</code></span>
+                                }
+                            </div>
+
+                            @if (r.Status == ContentReportStatus.Pending)
+                            {
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <form asp-action="ResolveViolationReport" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="reportId" value="@r.Id" />
+                                        <input type="hidden" name="status" value="@ContentReportStatus.ActionTaken" />
+                                        <input type="hidden" name="takedownContent" value="true" />
+                                        <input type="hidden" name="lockAuthor" value="true" />
+                                        <button type="submit" class="btn btn-sm btn-danger fw-bold">
+                                            <i data-lucide="trash-2" class="me-1" aria-hidden="true"></i>Gỡ bài &amp; Khóa tác giả
+                                        </button>
+                                    </form>
+                                    <form asp-action="ResolveViolationReport" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="reportId" value="@r.Id" />
+                                        <input type="hidden" name="status" value="@ContentReportStatus.ActionTaken" />
+                                        <input type="hidden" name="takedownContent" value="true" />
+                                        <input type="hidden" name="lockAuthor" value="false" />
+                                        <button type="submit" class="btn btn-sm btn-outline-warning fw-semibold">
+                                            Chỉ gỡ nội dung
+                                        </button>
+                                    </form>
+                                    <form asp-action="ResolveViolationReport" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="reportId" value="@r.Id" />
+                                        <input type="hidden" name="status" value="@ContentReportStatus.Dismissed" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                            Bác bỏ (Không vi phạm)
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(r.AdminResolutionNote))
+                            {
+                                <div class="small text-success"><i data-lucide="check-check" class="me-1" aria-hidden="true"></i>Kết luận: @r.AdminResolutionNote</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- DYNAMIC BANNED KEYWORDS MANAGER -->
+    <div class="col-12 col-lg-5">
+        <div class="adm-card">
+            <div class="adm-card-head">
+                <h2>Từ khóa Cấm Động (No-Code)</h2>
+                <span class="small text-muted">@Model.BannedKeywords.Count từ khóa</span>
+            </div>
+            <div class="adm-card-pad">
+                <p class="small text-muted mb-3">
+                    Thêm từ khóa mới tại đây sẽ tự động chặn ngay trên Sàn Cáp kèo, Mượn cầu thủ &amp; Đánh giá (đã tích hợp sẵn bộ từ khóa cá độ mặc định + tự bỏ dấu tiếng Việt &amp; chống leetspeak).
+                </p>
+                <form asp-action="AddBannedKeyword" method="post" class="row g-2 mb-4">
+                    @Html.AntiForgeryToken()
+                    <div class="col-7">
+                        <input type="text" name="keyword" class="form-control form-control-sm" placeholder="VD: sunwin, go88, lừa đảo..." required maxlength="100" />
+                    </div>
+                    <div class="col-3">
+                        <select name="category" class="form-select form-select-sm">
+                            <option value="Gambling">Cá độ</option>
+                            <option value="Scam">Lừa đảo</option>
+                            <option value="Harassment">Xúc phạm</option>
+                            <option value="Spam">Spam</option>
+                        </select>
+                    </div>
+                    <div class="col-2 d-grid">
+                        <button type="submit" class="btn btn-sm btn-arena-primary fw-bold">+</button>
+                    </div>
+                </form>
+
+                @if (Model.BannedKeywords.Count == 0)
+                {
+                    <div class="small text-muted text-center py-3 rounded" style="background:var(--adm-elev);">
+                        Chưa thêm từ khóa tùy chỉnh nào (vẫn đang chạy 19 luật cá độ &amp; bạo lực mặc định).
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var kw in Model.BannedKeywords)
+                        {
+                            <span class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill small border" style="background:var(--adm-elev);">
+                                <strong class="font-monospace">@kw.Keyword</strong>
+                                <span class="text-muted">(@kw.Category)</span>
+                                <form asp-action="DeleteBannedKeyword" method="post" class="d-inline m-0">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@kw.Id" />
+                                    <button type="submit" class="btn btn-link btn-sm p-0 text-danger fw-bold text-decoration-none" title="Gỡ từ khóa">×</button>
+                                </form>
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

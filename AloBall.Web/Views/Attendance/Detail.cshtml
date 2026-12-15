@@ -1,0 +1,880 @@
+@model AloBall.Web.Data.Entities.AttendanceSession
+@{
+    ViewData["Title"] = $"Điểm danh: {Model.Title}";
+    bool isManager = ViewBag.IsManager ?? false;
+    string currentUserId = ViewBag.CurrentUserId as string ?? "";
+    int total = Model.Records.Count;
+    int present = Model.Records.Count(r => r.Actual == AloBall.Web.Data.Entities.ActualStatus.Present);
+    int absent = Model.Records.Count(r => r.Actual == AloBall.Web.Data.Entities.ActualStatus.Absent);
+    int unvotedCount = Model.Records.Count(r => r.Response == AloBall.Web.Data.Entities.ResponseStatus.NotRecorded || r.Response == AloBall.Web.Data.Entities.ResponseStatus.NoResponse);
+    int checkedCount = present + absent;
+    bool isFinalized = Model.Status == AloBall.Web.Data.Entities.SessionStatus.Finalized;
+    bool isCancelled = Model.Status == AloBall.Web.Data.Entities.SessionStatus.Cancelled;
+    bool isDeadlinePassed = AloBall.Web.Services.CompetitionRules.LocalNow > Model.ResponseDeadline;
+    string statusBadgeClass = isCancelled
+        ? "bg-secondary text-white"
+        : isFinalized
+            ? "bg-primary"
+            : isDeadlinePassed
+                ? (isManager ? "bg-danger-subtle text-danger border border-danger-subtle" : "bg-secondary text-white")
+                : "bg-warning text-dark";
+    string statusBadgeText = isCancelled
+        ? "Đã hủy"
+        : isFinalized
+            ? "Đã chốt sổ (+AB)"
+            : isDeadlinePassed
+                ? (isManager ? "Hết hạn phản hồi · Chờ chốt sổ" : "Đã hết hạn phản hồi")
+                : "Đang mở phản hồi";
+}
+
+@await Html.PartialAsync("_TeamNavigation", Model.TeamId)
+<div class="row justify-content-center">
+    <div class="col-12">
+        <!-- Top Sticky Save Bar (Hiện khi có thay đổi chưa lưu) -->
+        <div id="unsavedAlert" class="alert alert-warning d-none sticky-top shadow-sm py-2 mb-3 d-flex justify-content-between align-items-center" style="top: 70px; z-index: 1020;">
+            <div class="small fw-semibold" id="unsavedAlertText">
+                <i data-lucide="alert-circle" class="me-1" aria-hidden="true"></i> Có thay đổi chưa lưu lên máy chủ!
+            </div>
+            <button id="btnSaveSticky" type="button" class="btn btn-warning btn-sm fw-bold px-3" onclick="saveAllChanges()">
+                <i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu ngay
+            </button>
+        </div>
+
+        <!-- Inline Error / Retry Banner khi lưu không trọn vẹn (QĐ-01) -->
+        <div id="saveAttendanceErrorBanner" class="alert alert-danger d-none shadow-sm py-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+            <div class="small">
+                <strong><i data-lucide="alert-triangle" class="me-1" aria-hidden="true"></i> Chưa lưu đủ hồ sơ điểm danh:</strong>
+                <span id="saveAttendanceErrorDetail"></span>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm fw-bold" onclick="saveAllChanges()">
+                <i data-lucide="rotate-cw" class="me-1" aria-hidden="true"></i> Thử lưu lại
+            </button>
+        </div>
+
+        <!-- Session Header Card -->
+        <div class="session-overview mb-4">
+            <div class="session-overview-heading">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <a asp-action="Sessions" asp-route-teamId="@Model.TeamId" class="btn btn-arena-outline btn-sm px-2 py-0"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                            @Model.SessionDateTime.ToString("dd/MM/yyyy HH:mm")
+                        </span>
+                    </div>
+                    <h1 class="fw-bold mb-1 text-dark">@Model.Title</h1>
+                    @if (!string.IsNullOrEmpty(Model.PitchName))
+                    {
+                        <div class="mb-1 text-dark small">
+                            <i data-lucide="map-pin" class="text-danger me-1" aria-hidden="true"></i><strong>@Model.PitchName</strong> <span class="badge bg-light text-secondary border">@Model.PitchType</span>
+                        </div>
+                    }
+                    <div class="text-muted small">
+                        <i data-lucide="history" class="me-1" aria-hidden="true"></i> Hạn phản hồi: <strong class="@(isDeadlinePassed ? "text-danger" : "text-dark")">@Model.ResponseDeadline.ToString("dd/MM HH:mm")</strong>
+                        @if (isDeadlinePassed && !isFinalized && !isCancelled)
+                        {
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">Đã quá hạn phản hồi</span>
+                        }
+                    </div>
+                </div>
+                <div class="text-end">
+                    <span class="badge @statusBadgeClass fs-6 px-3 py-2 rounded-pill" id="sessionStatusBadge">
+                        @statusBadgeText
+                    </span>
+                    @if (isManager)
+                    {
+                        <button id="btnSaveHeader" class="btn btn-arena-primary btn-sm mt-2 w-100 shadow-sm" onclick="saveAllChanges()">
+                            <i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu điểm danh
+                        </button>
+                        @if (Model.Status == AloBall.Web.Data.Entities.SessionStatus.Draft)
+                        {
+                            <form asp-action="FinalizeSession" method="post" class="mt-1" onsubmit="return confirm('Chốt sổ điểm danh và ghi nhận +2 AB cho cầu thủ có mặt?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <button type="submit" class="btn btn-success btn-sm w-100">
+                                    <i data-lucide="check-check" class="me-1" aria-hidden="true"></i> Chốt sổ (+AB)
+                                </button>
+                            </form>
+                        }
+
+                        <!-- Nút Chuyển sang Chia đội / Trận đấu nội bộ -->
+                        <form asp-action="CreateMatchForSession" method="post" class="mt-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="sessionId" value="@Model.Id" />
+                            <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold shadow-sm">
+                                <i data-lucide="git-fork" class="me-1" aria-hidden="true"></i> @(Model.MatchId.HasValue ? "Vào trận & Chia đội" : "Tạo trận & Chia đội")
+                            </button>
+                        </form>
+
+                        <!-- Nút Thúc giục bình chọn ra sân (Gửi thông báo nhỏ tới tài khoản chưa bình chọn) -->
+                        @if (!isCancelled && !isFinalized)
+                        {
+                            <button type="button"
+                                    id="btnMarkAllAttendingPresent"
+                                    class="btn btn-outline-success btn-sm w-100 mt-1 fw-semibold"
+                                    onclick="markAllAttendingAsPresent()"
+                                    title="1 chạm đánh dấu Có mặt cho tất cả cầu thủ đã báo Đi được">
+                                <i data-lucide="user-check" class="me-1" aria-hidden="true"></i>
+                                Tất cả đi được → Có mặt
+                            </button>
+                            <button type="button"
+                                    id="btnNudgeUnvoted"
+                                    class="btn btn-arena-outline btn-sm w-100 mt-1 fw-semibold"
+                                    onclick="nudgeUnvotedPlayers()"
+                                    @(unvotedCount == 0 ? "disabled" : "")>
+                                <i data-lucide="bell-ring" class="me-1" aria-hidden="true"></i>
+                                Thúc giục bình chọn (<span id="count-unvoted">@unvotedCount</span>)
+                            </button>
+                        }
+
+                        <!-- 1-Tap SOS Gọi ngoại binh khi thiếu quân (AB-06) -->
+                        var sosTimeSlot = $"{Model.SessionDateTime:HH:mm} - {Model.SessionDateTime.AddMinutes(90):HH:mm}";
+                        var sosPitch = !string.IsNullOrWhiteSpace(Model.PitchName) ? Model.PitchName : (Model.Team?.HomePitch ?? "");
+                        bool isSessionPast = Model.SessionDateTime < AloBall.Web.Services.CompetitionRules.LocalNow;
+                        if (!isSessionPast && Model.Status != AloBall.Web.Data.Entities.SessionStatus.Cancelled)
+                        {
+                            <a asp-controller="LoanMarket"
+                               asp-action="Index"
+                               asp-route-tab="teams"
+                               asp-route-openRecruit="true"
+                               asp-route-teamId="@Model.TeamId"
+                               asp-route-matchId="@Model.MatchId"
+                               asp-route-region="@(Model.Team?.ActivityArea ?? "")"
+                               asp-route-pitch="@sosPitch"
+                               asp-route-playDate="@Model.SessionDateTime.ToString("yyyy-MM-dd")"
+                               asp-route-timeSlot="@sosTimeSlot"
+                               class="btn btn-sos-quick btn-sm w-100 mt-1 fw-bold shadow-sm">
+                                <i data-lucide="zap" class="me-1" aria-hidden="true"></i> Thiếu quân? Gọi ngoại binh SOS
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary-subtle text-secondary border w-100 mt-1 py-2" id="sosExpiredBadge">
+                                Buổi đã qua — đã đóng gọi ngoại binh SOS
+                            </span>
+                        }
+                    }
+                </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="p-2 bg-light rounded-3 d-flex justify-content-around text-center my-2">
+                <div>
+                    <small class="text-muted d-block">Tổng số</small>
+                    <strong class="fs-5 text-dark">@total</strong>
+                </div>
+                <div class="border-start"></div>
+                <div>
+                    <small class="text-muted d-block">Có mặt</small>
+                    <strong class="fs-5 text-success" id="count-present">@present</strong>
+                </div>
+                <div class="border-start"></div>
+                <div>
+                    <small class="text-muted d-block">Vắng mặt</small>
+                    <strong class="fs-5 text-danger" id="count-absent">@absent</strong>
+                </div>
+                <div class="border-start"></div>
+                <div>
+                    <small class="text-muted d-block">Tiến độ</small>
+                    <strong class="fs-5 text-primary" id="count-checked">@checkedCount / @total</strong>
+                </div>
+            </div>
+
+            <!-- Filter & Search (Mobile Optimized) -->
+            <div class="row g-2 mt-2">
+                <div class="col-7">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i data-lucide="search" aria-hidden="true"></i></span>
+                        <input type="text" id="playerSearch" class="form-control border-start-0" placeholder="Tìm tên cầu thủ..." onkeyup="filterPlayers()" />
+                    </div>
+                </div>
+                <div class="col-5">
+                    <select id="statusFilter" class="form-select" onchange="filterPlayers()">
+                        <option value="all">Tất cả (@total)</option>
+                        <option value="unrecorded">Chưa ĐD</option>
+                        <option value="present">Có mặt</option>
+                        <option value="absent">Vắng mặt</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        @Html.AntiForgeryToken()
+
+        <!-- Player Attendance List (Interactive Client-side state before bulk save) -->
+        <div id="playerList" class="attendance-grid">
+            @foreach (var record in Model.Records.OrderBy(r => r.Player.KitNumber ?? 999))
+            {
+                <div class="arena-card p-3 mb-2 player-item" 
+                     id="card-@record.Id"
+                     data-id="@record.Id"
+                     data-name="@record.Player.FullName.ToLower()"
+                     data-response="@((int)record.Response)"
+                     data-actual="@((int)record.Actual)">
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-secondary rounded-circle px-2 py-1 fs-6">
+                                @(record.Player.KitNumber?.ToString() ?? "-")
+                            </span>
+                            <div>
+                                <h6 class="fw-bold mb-0 text-dark">@record.Player.FullName</h6>
+                                <small class="text-muted">@(record.Player.Position ?? "Cầu thủ")</small>
+                            </div>
+                        </div>
+
+                        <!-- Căn cứ quy chế & Dự kiến phạt -->
+                        <div class="text-end" id="fine-badge-@record.Id">
+                            @if (record.FineAmount > 0)
+                            {
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 fw-bold fs-6">
+                                    +@record.FineAmount.ToString("N0")đ
+                                </span>
+                            }
+                            else if (record.NeedsConfirmation)
+                            {
+                                <span class="badge bg-warning-subtle text-dark border border-warning px-2 py-1">
+                                    Cần xác nhận
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success-subtle text-success px-2 py-1">
+                                    0đ
+                                </span>
+                            }
+                        </div>
+                    </div>
+
+                    @{
+                        bool isOwnCard = !string.IsNullOrEmpty(currentUserId) && record.Player.LinkedUserId == currentUserId;
+                        bool isMemberControlled = !string.IsNullOrEmpty(record.Player.LinkedUserId) && !isOwnCard;
+                        string responseLabel = record.Response switch
+                        {
+                            AloBall.Web.Data.Entities.ResponseStatus.Attending => "Đi được",
+                            AloBall.Web.Data.Entities.ResponseStatus.Excused => "Báo bận",
+                            AloBall.Web.Data.Entities.ResponseStatus.NoResponse => "Không phản hồi",
+                            _ => "Chưa bình chọn"
+                        };
+                        string actualLabel = record.Actual == AloBall.Web.Data.Entities.ActualStatus.Present
+                            ? "Có mặt"
+                            : record.Actual == AloBall.Web.Data.Entities.ActualStatus.Absent ? "Vắng mặt" : "Chưa điểm danh";
+                    }
+                    <!-- 1. Phản hồi báo quân -->
+                    @if (isManager) { <div class="mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <small class="text-muted" style="font-size: 11px;">
+                                @(isMemberControlled ? "1. Phản hồi báo quân (Thành viên tự chọn):" : "1. Phản hồi báo quân:")
+                            </small>
+                            @if (isMemberControlled)
+                            {
+                                string voteBadgeClass = record.Response == AloBall.Web.Data.Entities.ResponseStatus.Attending
+                                    ? "bg-success-subtle text-success border border-success-subtle"
+                                    : record.Response == AloBall.Web.Data.Entities.ResponseStatus.Excused
+                                        ? "bg-warning-subtle text-warning border border-warning-subtle"
+                                        : "bg-secondary-subtle text-secondary border";
+                                string voteBadgeText = record.Response == AloBall.Web.Data.Entities.ResponseStatus.Attending
+                                    ? "Đã chọn: Đi được"
+                                    : record.Response == AloBall.Web.Data.Entities.ResponseStatus.Excused
+                                        ? "Đã chọn: Báo bận"
+                                        : "Chưa bình chọn";
+                                <span id="member-vote-badge-@record.Id" class="badge @voteBadgeClass" style="font-size: 10px;" title="Tự đồng bộ real-time khi thành viên chọn trên tài khoản của mình">
+                                    @voteBadgeText
+                                </span>
+                            }
+                        </div>
+                        <div class="btn-group w-100" role="group" title="@(isMemberControlled ? "Chỉ thành viên tự chọn trên tài khoản của mình" : "")">
+                            @if (isMemberControlled)
+                            {
+                                <button type="button" class="btn btn-sm resp-btn resp-1 @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.Attending ? "btn-success" : "btn-arena-outline") py-2"
+                                        disabled style="min-height: 44px; opacity: @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.Attending ? "1" : "0.55"); cursor: not-allowed;">
+                                    <i data-lucide="check-circle" aria-hidden="true"></i> Đi được
+                                </button>
+                                <button type="button" class="btn btn-sm resp-btn resp-2 @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.Excused ? "btn-warning text-dark" : "btn-arena-outline") py-2"
+                                        disabled style="min-height: 44px; opacity: @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.Excused ? "1" : "0.55"); cursor: not-allowed;">
+                                    <i data-lucide="mail-x" aria-hidden="true"></i> Báo bận
+                                </button>
+                                <button type="button" class="btn btn-sm resp-btn resp-3 @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.NoResponse ? "btn-dark" : "btn-arena-outline") py-2"
+                                        disabled style="min-height: 44px; opacity: @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.NoResponse ? "1" : "0.55"); cursor: not-allowed;">
+                                    <i data-lucide="minus-circle" aria-hidden="true"></i> K.Phản hồi
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-sm resp-btn resp-1 @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.Attending ? "btn-success" : "btn-arena-outline") py-2"
+                                        onclick="setRecordResponse('@record.Id', 1)" style="min-height: 44px;">
+                                    <i data-lucide="check-circle" aria-hidden="true"></i> Đi được
+                                </button>
+                                <button type="button" class="btn btn-sm resp-btn resp-2 @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.Excused ? "btn-warning text-dark" : "btn-arena-outline") py-2"
+                                        onclick="setRecordResponse('@record.Id', 2)" style="min-height: 44px;">
+                                    <i data-lucide="mail-x" aria-hidden="true"></i> Báo bận
+                                </button>
+                                <button type="button" class="btn btn-sm resp-btn resp-3 @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.NoResponse ? "btn-dark" : "btn-arena-outline") py-2"
+                                        onclick="setRecordResponse('@record.Id', 3)" style="min-height: 44px;">
+                                    <i data-lucide="minus-circle" aria-hidden="true"></i> K.Phản hồi
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    }
+                    else if (isOwnCard && !isFinalized && !isCancelled)
+                    {
+                        <div class="mb-2 p-2 rounded-2 border border-primary-subtle bg-light">
+                            <small class="text-primary fw-semibold d-block mb-1" style="font-size: 11px;">Bình chọn ra sân của bạn (tự động đồng bộ cho Lãnh đội):</small>
+                            <div class="btn-group w-100" role="group">
+                                <button type="button" class="btn btn-sm resp-btn resp-1 @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.Attending ? "btn-success" : "btn-arena-outline") py-2 fw-bold"
+                                        onclick="submitSelfVote('@record.Id', 1)" style="min-height: 44px;">
+                                    <i data-lucide="check-circle" aria-hidden="true"></i> Đi được
+                                </button>
+                                <button type="button" class="btn btn-sm resp-btn resp-2 @(record.Response == AloBall.Web.Data.Entities.ResponseStatus.Excused ? "btn-warning text-dark" : "btn-arena-outline") py-2 fw-bold"
+                                        onclick="submitSelfVote('@record.Id', 2)" style="min-height: 44px;">
+                                    <i data-lucide="mail-x" aria-hidden="true"></i> Báo bận
+                                </button>
+                            </div>
+                            <div class="small text-muted mt-1" id="member-status-@record.Id">Báo quân: <strong>@responseLabel</strong> · Điểm danh: <strong>@actualLabel</strong></div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="small text-muted mb-2" id="member-status-@record.Id">Báo quân: <strong>@responseLabel</strong> · Điểm danh: <strong>@actualLabel</strong></div>
+                    }
+                    <!-- 2. Điểm danh tại sân (Lãnh đạo) -->
+                    @if (isManager)
+                    {
+                        <div>
+                            <small class="text-muted d-block mb-1" style="font-size: 11px;">2. Điểm danh tại sân (Lãnh đạo):</small>
+                            <div class="btn-group w-100" role="group">
+                                <button type="button" class="btn btn-sm actual-btn actual-1 @(record.Actual == AloBall.Web.Data.Entities.ActualStatus.Present ? "btn-primary" : "btn-arena-outline") py-2 fw-bold"
+                                        onclick="setRecordActual('@record.Id', 1)" style="min-height: 44px;">
+                                    <i data-lucide="user-check" aria-hidden="true"></i> Có mặt
+                                </button>
+                                <button type="button" class="btn btn-sm actual-btn actual-2 @(record.Actual == AloBall.Web.Data.Entities.ActualStatus.Absent ? "btn-danger" : "btn-arena-outline") py-2 fw-bold"
+                                        onclick="setRecordActual('@record.Id', 2)" style="min-height: 44px;">
+                                    <i data-lucide="user-x" aria-hidden="true"></i> Vắng mặt
+                                </button>
+                            </div>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(record.PenaltyReason))
+                    {
+                        <div class="mt-2 text-muted small bg-light p-2 rounded-2" style="font-size: 12px;">
+                            <i data-lucide="info" class="me-1" aria-hidden="true"></i> @record.PenaltyReason
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Pending changes map
+    const pendingChanges = {};
+
+    function filterPlayers() {
+        const query = document.getElementById('playerSearch').value.toLowerCase();
+        const filter = document.getElementById('statusFilter').value;
+        const items = document.querySelectorAll('.player-item');
+
+        items.forEach(el => {
+            const name = el.getAttribute('data-name');
+            const actual = el.getAttribute('data-actual');
+
+            let matchName = name.includes(query);
+            let matchStatus = true;
+
+            if (filter === 'present') matchStatus = (actual === '1');
+            else if (filter === 'absent') matchStatus = (actual === '2');
+            else if (filter === 'unrecorded') matchStatus = (actual === '0');
+
+            el.style.display = (matchName && matchStatus) ? 'block' : 'none';
+        });
+    }
+
+    let isSavingAttendance = false;
+    const attendanceSessionId = '@Model.Id';
+    const isManagerView = @(isManager ? "true" : "false");
+    let lastLocalSelfVoteKey = '';
+
+    window.addEventListener('beforeunload', function (e) {
+        if (isSavingAttendance || Object.keys(pendingChanges).length > 0) {
+            e.preventDefault();
+            e.returnValue = 'Bạn đang có thay đổi điểm danh chưa lưu xong. Rời trang lúc này có thể làm mất dữ liệu.';
+            return e.returnValue;
+        }
+    });
+
+    function getPendingPlayerNames(recordIds) {
+        return recordIds.map(id => {
+            const card = document.getElementById(`card-${id}`);
+            const nameEl = card ? card.querySelector('strong') : null;
+            return nameEl ? nameEl.textContent.trim() : id;
+        });
+    }
+
+    function setSaveButtonsState(saving) {
+        const btnHeader = document.getElementById('btnSaveHeader');
+        const btnSticky = document.getElementById('btnSaveSticky');
+        const pendingCount = Object.keys(pendingChanges).length;
+        if (btnHeader) {
+            btnHeader.disabled = saving;
+            btnHeader.innerHTML = saving
+                ? '<span class="spinner-border spinner-border-sm me-1"></span> Đang lưu...'
+                : (pendingCount > 0
+                    ? `<i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu thay đổi (${pendingCount})`
+                    : '<i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu điểm danh');
+        }
+        if (btnSticky) {
+            btnSticky.disabled = saving;
+            btnSticky.innerHTML = saving
+                ? '<span class="spinner-border spinner-border-sm me-1"></span> Đang lưu...'
+                : `<i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu ngay (${pendingCount})`;
+        }
+    }
+
+    function markUnsaved() {
+        const count = Object.keys(pendingChanges).length;
+        const alertEl = document.getElementById('unsavedAlert');
+        const alertTextEl = document.getElementById('unsavedAlertText');
+        if (alertEl) alertEl.classList.remove('d-none');
+        if (alertTextEl) {
+            alertTextEl.innerHTML = `<i data-lucide="alert-circle" class="me-1" aria-hidden="true"></i> Có ${count} hồ sơ thay đổi chưa lưu lên máy chủ! Vui lòng bấm lưu trước khi rời trang.`;
+        }
+        const btn = document.getElementById('btnSaveHeader');
+        if (btn) {
+            btn.classList.add('btn-warning');
+            btn.classList.remove('btn-arena-primary');
+        }
+        setSaveButtonsState(false);
+    }
+
+    function setRecordResponse(recordId, status) {
+        const card = document.getElementById(`card-${recordId}`);
+        card.setAttribute('data-response', status);
+
+        // Update UI buttons visually
+        const btns = card.querySelectorAll('.resp-btn');
+        btns.forEach(b => {
+            b.classList.remove('btn-success', 'btn-warning', 'btn-dark', 'text-dark');
+            b.classList.add('btn-arena-outline');
+        });
+
+        const activeBtn = card.querySelector(`.resp-${status}`);
+        if (activeBtn) {
+            activeBtn.classList.remove('btn-arena-outline');
+            if (status === 1) activeBtn.classList.add('btn-success');
+            else if (status === 2) activeBtn.classList.add('btn-warning', 'text-dark');
+            else if (status === 3) activeBtn.classList.add('btn-dark');
+        }
+
+        if (!pendingChanges[recordId]) pendingChanges[recordId] = {};
+        pendingChanges[recordId].responseStatus = status;
+
+        markUnsaved();
+        autoSaveSingleRecord(recordId);
+    }
+
+    function setRecordActual(recordId, status) {
+        const card = document.getElementById(`card-${recordId}`);
+        card.setAttribute('data-actual', status);
+
+        const btns = card.querySelectorAll('.actual-btn');
+        btns.forEach(b => {
+            b.classList.remove('btn-primary', 'btn-danger');
+            b.classList.add('btn-arena-outline');
+        });
+
+        const activeBtn = card.querySelector(`.actual-${status}`);
+        if (activeBtn) {
+            activeBtn.classList.remove('btn-arena-outline');
+            if (status === 1) activeBtn.classList.add('btn-primary');
+            else if (status === 2) activeBtn.classList.add('btn-danger');
+        }
+
+        if (!pendingChanges[recordId]) pendingChanges[recordId] = {};
+        pendingChanges[recordId].actualStatus = status;
+
+        markUnsaved();
+        updateSummaryCounters();
+        autoSaveSingleRecord(recordId);
+    }
+
+    async function autoSaveSingleRecord(recordId) {
+        const change = pendingChanges[recordId];
+        if (!change) return;
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const payloadItem = {
+            recordId: recordId,
+            responseStatus: change.responseStatus ?? null,
+            actualStatus: change.actualStatus ?? null
+        };
+        try {
+            const response = await fetch('/Attendance/BatchUpdateRecordStatuses', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify({
+                    sessionId: attendanceSessionId,
+                    items: [payloadItem]
+                })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (response.ok && result.success === true) {
+                delete pendingChanges[recordId];
+                if (Object.keys(pendingChanges).length === 0) {
+                    const alertEl = document.getElementById('unsavedAlert');
+                    if (alertEl) alertEl.classList.add('d-none');
+                    const btn = document.getElementById('btnSaveHeader');
+                    if (btn) {
+                        btn.classList.remove('btn-warning');
+                        btn.classList.add('btn-arena-primary');
+                    }
+                    setSaveButtonsState(false);
+                }
+                if (typeof result.presentCount === 'number') {
+                    document.getElementById('count-present').textContent = result.presentCount;
+                    document.getElementById('count-absent').textContent = result.absentCount;
+                    document.getElementById('count-checked').textContent = `${result.checkedCount} / ${result.totalCount}`;
+                }
+            }
+        } catch (_) {
+            // Giữ trong pendingChanges để người dùng bấm Lưu lại nếu mất mạng tạm thời
+        }
+    }
+
+    async function markAllAttendingAsPresent() {
+        const btn = document.getElementById('btnMarkAllAttendingPresent');
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        if (btn) btn.disabled = true;
+        const fd = new FormData();
+        fd.append('__RequestVerificationToken', token);
+        fd.append('sessionId', attendanceSessionId);
+        try {
+            const resp = await fetch('/Attendance/MarkAllAttendingAsPresent', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                (json.updatedIds || []).forEach(uid => {
+                    const card = document.getElementById(`card-${String(uid).toLowerCase()}`) || document.getElementById(`card-${uid}`);
+                    if (!card) return;
+                    card.setAttribute('data-actual', '1');
+                    card.querySelectorAll('.actual-btn').forEach(b => {
+                        b.classList.remove('btn-primary', 'btn-danger');
+                        b.classList.add('btn-arena-outline');
+                    });
+                    const pBtn = card.querySelector('.actual-1');
+                    if (pBtn) { pBtn.classList.remove('btn-arena-outline'); pBtn.classList.add('btn-primary'); }
+                    delete pendingChanges[uid];
+                });
+                updateSummaryCounters();
+                if (Object.keys(pendingChanges).length === 0) {
+                    document.getElementById('unsavedAlert')?.classList.add('d-none');
+                    setSaveButtonsState(false);
+                }
+                if (window.XballRealtime) window.XballRealtime.showToast('Điểm danh nhanh', json.message || 'Đã cập nhật!', { variant: 'success', delay: 3500 });
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    function updateSummaryCounters() {
+        let present = 0, absent = 0, total = 0;
+        document.querySelectorAll('.player-item').forEach(el => {
+            total++;
+            const act = el.getAttribute('data-actual');
+            if (act === '1') present++;
+            else if (act === '2') absent++;
+        });
+
+        document.getElementById('count-present').textContent = present;
+        document.getElementById('count-absent').textContent = absent;
+        document.getElementById('count-checked').textContent = `${present + absent} / ${total}`;
+    }
+
+    async function saveAllChanges() {
+        if (isSavingAttendance) return;
+
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const keys = Object.keys(pendingChanges);
+
+        if (keys.length === 0) {
+            alert('Không có thay đổi nào cần lưu.');
+            return;
+        }
+
+        const errorBanner = document.getElementById('saveAttendanceErrorBanner');
+        const errorDetail = document.getElementById('saveAttendanceErrorDetail');
+        if (errorBanner) errorBanner.classList.add('d-none');
+
+        isSavingAttendance = true;
+        setSaveButtonsState(true);
+
+        const items = keys.map(recordId => ({
+            recordId: recordId,
+            responseStatus: pendingChanges[recordId].responseStatus ?? null,
+            actualStatus: pendingChanges[recordId].actualStatus ?? null
+        }));
+
+        try {
+            const response = await fetch('/Attendance/BatchUpdateRecordStatuses', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify({
+                    sessionId: attendanceSessionId,
+                    items: items
+                })
+            });
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.success !== true) {
+                throw new Error(result.message || 'Không thể lưu toàn bộ điểm danh. Vui lòng thử lại.');
+            }
+
+            const savedSet = new Set((result.savedIds || []).map(id => String(id).toLowerCase()));
+            for (const key of keys) {
+                if (savedSet.has(String(key).toLowerCase())) {
+                    delete pendingChanges[key];
+                }
+            }
+
+            const remainingKeys = Object.keys(pendingChanges);
+            if (remainingKeys.length > 0) {
+                throw new Error('Còn hồ sơ chưa được xác nhận lưu: ' + getPendingPlayerNames(remainingKeys).join(', '));
+            }
+
+            // Toàn bộ thay đổi đã lưu thành công -> giữ nguyên vị trí màn hình, không reload lên đầu trang
+            isSavingAttendance = false;
+            const alertEl = document.getElementById('unsavedAlert');
+            if (alertEl) alertEl.classList.add('d-none');
+            const btnHeader = document.getElementById('btnSaveHeader');
+            if (btnHeader) {
+                btnHeader.classList.remove('btn-warning');
+                btnHeader.classList.add('btn-arena-primary');
+            }
+            setSaveButtonsState(false);
+            updateSummaryCounters();
+            if (window.XballRealtime) {
+                window.XballRealtime.showToast('Đã lưu điểm danh', result.message || 'Đã lưu đồng bộ thành công!', { variant: 'success', delay: 3500 });
+            }
+        } catch (e) {
+            isSavingAttendance = false;
+            setSaveButtonsState(false);
+            const remainingKeys = Object.keys(pendingChanges);
+            const names = getPendingPlayerNames(remainingKeys);
+            const detailMsg = (e.message || 'Đã xảy ra lỗi mạng khi lưu.') + (names.length > 0 ? ` Hồ sơ chưa lưu (${names.length}): ${names.join(', ')}.` : '');
+            if (errorDetail) errorDetail.textContent = detailMsg;
+            if (errorBanner) errorBanner.classList.remove('d-none');
+        }
+    }
+
+    function applyAttendanceUpdateToCard(dto, showNotification) {
+        if (!dto || !dto.recordId) return;
+        const card = document.getElementById(`card-${String(dto.recordId).toLowerCase()}`) || document.getElementById(`card-${dto.recordId}`);
+        if (!card) return;
+
+        card.setAttribute('data-response', String(dto.responseStatus));
+        card.setAttribute('data-actual', String(dto.actualStatus));
+
+        // Cập nhật nút Phản hồi báo quân
+        const respBtns = card.querySelectorAll('.resp-btn');
+        respBtns.forEach(b => {
+            b.classList.remove('btn-success', 'btn-warning', 'btn-dark', 'text-dark');
+            b.classList.add('btn-arena-outline');
+            if (b.disabled) b.style.opacity = '0.55';
+        });
+        const activeResp = card.querySelector(`.resp-${dto.responseStatus}`);
+        if (activeResp) {
+            activeResp.classList.remove('btn-arena-outline');
+            if (dto.responseStatus === 1) activeResp.classList.add('btn-success');
+            else if (dto.responseStatus === 2) activeResp.classList.add('btn-warning', 'text-dark');
+            else if (dto.responseStatus === 3) activeResp.classList.add('btn-dark');
+            if (activeResp.disabled) activeResp.style.opacity = '1';
+        }
+
+        // Cập nhật nút Điểm danh tại sân (tự đồng bộ, lãnh đội không phải bấm lại)
+        const actBtns = card.querySelectorAll('.actual-btn');
+        actBtns.forEach(b => {
+            b.classList.remove('btn-primary', 'btn-danger');
+            b.classList.add('btn-arena-outline');
+        });
+        const activeAct = card.querySelector(`.actual-${dto.actualStatus}`);
+        if (activeAct) {
+            activeAct.classList.remove('btn-arena-outline');
+            if (dto.actualStatus === 1) activeAct.classList.add('btn-primary');
+            else if (dto.actualStatus === 2) activeAct.classList.add('btn-danger');
+        }
+
+        // Cập nhật badge trạng thái bên Lãnh đội (Chưa bình chọn / Đã chọn: Đi được / Đã chọn: Báo bận)
+        const voteBadge = document.getElementById(`member-vote-badge-${String(dto.recordId).toLowerCase()}`) || document.getElementById(`member-vote-badge-${dto.recordId}`);
+        if (voteBadge) {
+            if (dto.responseStatus === 1) {
+                voteBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
+                voteBadge.textContent = 'Đã chọn: Đi được';
+            } else if (dto.responseStatus === 2) {
+                voteBadge.className = 'badge bg-warning-subtle text-warning border border-warning-subtle';
+                voteBadge.textContent = 'Đã chọn: Báo bận';
+            } else {
+                voteBadge.className = 'badge bg-secondary-subtle text-secondary border';
+                voteBadge.textContent = 'Chưa bình chọn';
+            }
+        }
+
+        // Cập nhật dòng trạng thái cho tài khoản cầu thủ
+        const memberStatusEl = document.getElementById(`member-status-${dto.recordId}`);
+        if (memberStatusEl) {
+            const respText = dto.responseStatus === 1 ? 'Đi được' : dto.responseStatus === 2 ? 'Báo bận' : dto.responseStatus === 3 ? 'Không phản hồi' : 'Chưa bình chọn';
+            const actText = dto.actualStatus === 1 ? 'Có mặt' : dto.actualStatus === 2 ? 'Vắng mặt' : 'Chưa điểm danh';
+            memberStatusEl.innerHTML = `Báo quân: <strong>${respText}</strong> · Điểm danh: <strong>${actText}</strong>`;
+        }
+
+        // Nếu cầu thủ vừa tự bình chọn, xóa khỏi pendingChanges để tránh ghi đè ngược
+        if (dto.isSelfVote && pendingChanges[dto.recordId]) {
+            delete pendingChanges[dto.recordId];
+            if (Object.keys(pendingChanges).length === 0) {
+                const alertEl = document.getElementById('unsavedAlert');
+                if (alertEl) alertEl.classList.add('d-none');
+                setSaveButtonsState(false);
+            }
+        }
+
+        const presentEl = document.getElementById('count-present');
+        const absentEl = document.getElementById('count-absent');
+        const checkedEl = document.getElementById('count-checked');
+        const unvotedEl = document.getElementById('count-unvoted');
+        const nudgeBtn = document.getElementById('btnNudgeUnvoted');
+        if (presentEl && typeof dto.presentCount === 'number') presentEl.textContent = dto.presentCount;
+        if (absentEl && typeof dto.absentCount === 'number') absentEl.textContent = dto.absentCount;
+        if (checkedEl && typeof dto.checkedCount === 'number') checkedEl.textContent = `${dto.checkedCount} / ${dto.totalCount}`;
+        if (unvotedEl && typeof dto.unvotedCount === 'number') {
+            unvotedEl.textContent = dto.unvotedCount;
+            if (nudgeBtn) nudgeBtn.disabled = dto.unvotedCount === 0;
+        }
+
+        const voteKey = `${String(dto.recordId).toLowerCase()}:${dto.responseStatus}`;
+        if (showNotification && dto.isSelfVote && isManagerView && voteKey !== lastLocalSelfVoteKey && window.XballRealtime) {
+            const voteText = dto.responseStatus === 1 ? 'Đi được (Có mặt)' : 'Báo bận (Vắng mặt)';
+            window.XballRealtime.showToast('Cầu thủ vừa bình chọn', `${dto.playerName}: ${voteText}`, { variant: 'success', delay: 4000 });
+        }
+    }
+
+    async function submitSelfVote(recordId, responseStatus) {
+        lastLocalSelfVoteKey = `${String(recordId).toLowerCase()}:${responseStatus}`;
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const formData = new FormData();
+        formData.append('__RequestVerificationToken', token);
+        formData.append('recordId', recordId);
+        formData.append('responseStatus', String(responseStatus));
+
+        try {
+            const resp = await fetch('/Attendance/SubmitSelfVote', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: formData
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                if (json.data) applyAttendanceUpdateToCard(json.data, false);
+                if (window.XballRealtime) {
+                    window.XballRealtime.showToast('Đã gửi bình chọn', json.message || 'Đã cập nhật thành công!', { variant: 'success', delay: 3500 });
+                }
+            } else if (window.XballRealtime) {
+                window.XballRealtime.showToast('Không thể bình chọn', json.message || 'Vui lòng thử lại.', { variant: 'danger', delay: 4500 });
+            }
+        } catch (_) {
+            if (window.XballRealtime) {
+                window.XballRealtime.showToast('Lỗi kết nối', 'Vui lòng kiểm tra mạng và thử lại.', { variant: 'danger', delay: 4000 });
+            }
+        }
+    }
+
+    async function nudgeUnvotedPlayers() {
+        const btn = document.getElementById('btnNudgeUnvoted');
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        if (btn) btn.disabled = true;
+
+        const formData = new FormData();
+        formData.append('__RequestVerificationToken', token);
+        formData.append('sessionId', attendanceSessionId);
+
+        try {
+            const resp = await fetch('/Attendance/NudgeUnvotedPlayers', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: formData
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                if (window.XballRealtime) {
+                    window.XballRealtime.showToast('Đã thúc giục bình chọn', json.message || 'Đã gửi thông báo nhắc bình chọn ra sân.', { variant: 'primary', delay: 4500 });
+                }
+            } else if (window.XballRealtime) {
+                window.XballRealtime.showToast('Không thể gửi nhắc nhở', json.message || 'Vui lòng thử lại.', { variant: 'danger', delay: 4500 });
+            }
+        } catch (_) {
+            if (window.XballRealtime) {
+                window.XballRealtime.showToast('Lỗi kết nối', 'Không thể gửi thông báo lúc này.', { variant: 'danger', delay: 4000 });
+            }
+        } finally {
+            const unvotedEl = document.getElementById('count-unvoted');
+            const left = unvotedEl ? parseInt(unvotedEl.textContent || '0', 10) : 0;
+            if (btn) btn.disabled = left === 0;
+        }
+    }
+
+    if (window.XballRealtime) {
+        window.XballRealtime.on('AttendanceUpdated', (dto) => {
+            if (dto && String(dto.sessionId).toLowerCase() === attendanceSessionId.toLowerCase()) {
+                applyAttendanceUpdateToCard(dto, true);
+            }
+        });
+        window.XballRealtime.joinAttendanceSession(attendanceSessionId);
+    }
+
+    // Đồng bộ dự phòng định kỳ mỗi 3 giây khi tab đang mở (đảm bảo luôn khớp kể cả khi WebSocket bị chặn hoặc server vừa restart)
+    setInterval(async () => {
+        if (document.visibilityState !== 'visible' || isSavingAttendance) return;
+        try {
+            const resp = await fetch(`/Attendance/LiveSnapshot/${attendanceSessionId}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store'
+            });
+            if (!resp.ok) return;
+            const snap = await resp.json().catch(() => null);
+            if (!snap || !snap.success || !Array.isArray(snap.records)) return;
+
+            for (const rec of snap.records) {
+                const recId = String(rec.recordId).toLowerCase();
+                if (pendingChanges[rec.recordId] || pendingChanges[recId]) continue;
+                const card = document.getElementById(`card-${recId}`) || document.getElementById(`card-${rec.recordId}`);
+                if (!card) continue;
+                const curResp = card.getAttribute('data-response');
+                const curAct = card.getAttribute('data-actual');
+                if (curResp !== String(rec.responseStatus) || curAct !== String(rec.actualStatus)) {
+                    applyAttendanceUpdateToCard({
+                        sessionId: snap.sessionId,
+                        recordId: rec.recordId,
+                        responseStatus: rec.responseStatus,
+                        actualStatus: rec.actualStatus,
+                        presentCount: snap.presentCount,
+                        absentCount: snap.absentCount,
+                        checkedCount: snap.checkedCount,
+                        totalCount: snap.totalCount,
+                        unvotedCount: snap.unvotedCount,
+                        isSelfVote: false
+                    }, false);
+                }
+            }
+        } catch (_) { }
+    }, 3000);
+</script>
+}

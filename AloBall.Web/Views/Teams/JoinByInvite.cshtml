@@ -1,0 +1,211 @@
+@model AloBall.Web.Models.TeamJoinInviteViewModel
+@{
+    ViewData["Title"] = $"Gia nhập {Model.TeamName}";
+    var positions = new[] { "Thủ môn", "Trung vệ", "Hậu vệ cánh trái", "Hậu vệ cánh phải", "Tiền vệ phòng ngự", "Tiền vệ trung tâm", "Tiền vệ công", "Tiền đạo cánh", "Tiền đạo cắm" };
+    var sizes = new[] { "S", "M", "L", "XL", "XXL", "3XL" };
+}
+
+<div class="row justify-content-center py-3">
+    <div class="col-12 col-lg-7">
+        <div class="arena-card p-4">
+            <div class="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
+                <div class="club-logo flex-shrink-0" style="width:60px;height:60px;border-radius:50%;background:#fff;border:2px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                    @if (!string.IsNullOrEmpty(Model.TeamLogoUrl))
+                    {
+                        <img src="@Model.TeamLogoUrl" alt="@Model.TeamName" style="width:100%;height:100%;object-fit:cover;" />
+                    }
+                    else
+                    {
+                        <i data-lucide="shield" aria-hidden="true"></i>
+                    }
+                </div>
+                <div class="min-w-0">
+                    <span class="eyebrow">LỜI MỜI GIA NHẬP CÂU LẠC BỘ</span>
+                    <h1 class="h3 fw-bold mb-1">@Model.TeamName</h1>
+                    <div class="small text-muted">
+                        @(Model.ActivityArea ?? "Chưa cập nhật khu vực")
+                        @if (!string.IsNullOrWhiteSpace(Model.HomePitch))
+                        {
+                            <span> · @Model.HomePitch</span>
+                        }
+                        <span> · @Model.ActivePlayerCount thành viên</span>
+                    </div>
+                </div>
+            </div>
+
+            <div asp-validation-summary="All" class="text-danger small mb-3"></div>
+
+            @if (Model.HasCompleteProfile)
+            {
+                <!-- TRƯỜNG HỢP A: Tài khoản đã có đủ thông tin / đã thuộc đội khác -> Bấm 1 chạm Chấp nhận vào đội -->
+                <div class="p-3 rounded-3 border border-success-subtle bg-success-subtle mb-3">
+                    <div class="fw-bold text-success mb-1">Hồ sơ cầu thủ của bạn đã sẵn sàng</div>
+                    <p class="small mb-2">
+                        @(Model.ExistingTeamsCount > 0
+                            ? $"Tài khoản của bạn đã có hồ sơ tại {Model.ExistingTeamsCount} đội trên Xball. Bấm chấp nhận để vào ngay {Model.TeamName} với thông tin hiện có:"
+                            : $"Hệ thống đã tìm thấy thông tin cá nhân trên tài khoản của bạn. Bấm chấp nhận để vào ngay {Model.TeamName}:")
+                    </p>
+                    <div class="row g-2 small">
+                        <div class="col-6">
+                            <span class="text-muted d-block">Họ tên</span>
+                            <strong>@Model.Input.FullName</strong>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted d-block">Vị trí sở trường</span>
+                            <strong>@(Model.Input.PrimaryPosition ?? "Cầu thủ")</strong>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted d-block">Số áo gợi ý</span>
+                            <strong>@(Model.Input.KitNumber.HasValue ? $"#{Model.Input.KitNumber}" : "Chọn sau (tránh trùng)")</strong>
+                        </div>
+                        <div class="col-6">
+                            <span class="text-muted d-block">Chân thuận / Size áo</span>
+                            <strong>@(Model.Input.PreferredFoot ?? "Chưa đặt") · @(Model.Input.ShirtSize ?? "—")</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <form asp-action="AcceptTeamInvite" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="InviteCode" value="@Model.InviteCode" />
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="submit" class="btn btn-arena-primary flex-grow-1 fw-bold" style="min-height:46px;">
+                            <i data-lucide="check-circle" class="me-1" aria-hidden="true"></i> Chấp nhận vào @Model.TeamName ngay
+                        </button>
+                        <a asp-action="Index" class="btn btn-arena-outline" style="min-height:46px;">Hủy</a>
+                    </div>
+
+                    <details class="mt-2">
+                        <summary class="small text-muted fw-semibold" style="cursor:pointer;">
+                            Chỉnh sửa số áo hoặc thông tin riêng cho @Model.TeamName (tùy chọn)
+                        </summary>
+                        <div class="row g-3 mt-2 pt-2 border-top">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Họ tên</label>
+                                <input name="FullName" value="@Model.Input.FullName" class="form-control" maxlength="100" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Vị trí sở trường</label>
+                                <select name="PrimaryPosition" class="form-select">
+                                    @foreach (var pos in positions)
+                                    {
+                                        <option value="@pos" selected="@(Model.Input.PrimaryPosition == pos)">@pos</option>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(Model.Input.PrimaryPosition) && !positions.Contains(Model.Input.PrimaryPosition))
+                                    {
+                                        <option value="@Model.Input.PrimaryPosition" selected>@Model.Input.PrimaryPosition</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Số áo mong muốn</label>
+                                <input type="number" name="KitNumber" value="@Model.Input.KitNumber" min="1" max="99" class="form-control" placeholder="VD: 10" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Tên in áo</label>
+                                <input name="ShirtName" value="@Model.Input.ShirtName" class="form-control" maxlength="50" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Size áo</label>
+                                <select name="ShirtSize" class="form-select">
+                                    <option value="">-- Chọn --</option>
+                                    @foreach (var sz in sizes)
+                                    {
+                                        <option value="@sz" selected="@(Model.Input.ShirtSize == sz)">@sz</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </details>
+                </form>
+            }
+            else
+            {
+                <!-- TRƯỜNG HỢP B: Tài khoản mới / chưa đủ thông tin -> Cầu thủ tự nhập thông tin rồi Chấp nhận vào đội -->
+                <div class="mb-3">
+                    <div class="fw-bold mb-1">Nhập thông tin cầu thủ của bạn để gia nhập đội</div>
+                    <p class="small text-muted mb-0">Thông tin này sẽ được lưu vào hồ sơ tài khoản để những lần sau bạn vào đội khác chỉ cần bấm 1 chạm.</p>
+                </div>
+
+                <form asp-action="AcceptTeamInvite" method="post" class="row g-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="InviteCode" value="@Model.InviteCode" />
+
+                    <div class="col-md-7">
+                        <label class="form-label small fw-semibold">Họ và tên <span class="text-danger">*</span></label>
+                        <input name="FullName" value="@Model.Input.FullName" class="form-control" required maxlength="100" placeholder="VD: Nguyễn Văn A" />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Vị trí sở trường <span class="text-danger">*</span></label>
+                        <select name="PrimaryPosition" class="form-select" required>
+                            <option value="">-- Chọn vị trí --</option>
+                            @foreach (var pos in positions)
+                            {
+                                <option value="@pos" selected="@(Model.Input.PrimaryPosition == pos)">@pos</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Số áo mong muốn</label>
+                        <input type="number" name="KitNumber" value="@Model.Input.KitNumber" min="1" max="99" class="form-control" placeholder="1 - 99" />
+                        @if (Model.TakenKitNumbers.Any())
+                        {
+                            <div class="form-text" style="font-size:11px;">Đã có người chọn: @string.Join(", ", Model.TakenKitNumbers.Take(12))@(Model.TakenKitNumbers.Count > 12 ? "…" : "")</div>
+                        }
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Tên in trên áo</label>
+                        <input name="ShirtName" value="@Model.Input.ShirtName" class="form-control" maxlength="50" placeholder="VD: VAN A" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Chân thuận</label>
+                        <select name="PreferredFoot" class="form-select">
+                            <option value="">-- Chọn --</option>
+                            <option value="Chân phải" selected="@(Model.Input.PreferredFoot == "Chân phải")">Chân phải</option>
+                            <option value="Chân trái" selected="@(Model.Input.PreferredFoot == "Chân trái")">Chân trái</option>
+                            <option value="Hai chân" selected="@(Model.Input.PreferredFoot == "Hai chân")">Hai chân</option>
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold">Size áo</label>
+                        <select name="ShirtSize" class="form-select">
+                            <option value="">--</option>
+                            @foreach (var sz in sizes)
+                            {
+                                <option value="@sz" selected="@(Model.Input.ShirtSize == sz)">@sz</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold">Size quần</label>
+                        <select name="ShortsSize" class="form-select">
+                            <option value="">--</option>
+                            @foreach (var sz in sizes)
+                            {
+                                <option value="@sz" selected="@(Model.Input.ShortsSize == sz)">@sz</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold">Chiều cao (cm)</label>
+                        <input type="number" name="HeightCm" value="@Model.Input.HeightCm" min="120" max="220" class="form-control" placeholder="172" />
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold">Cân nặng (kg)</label>
+                        <input type="number" name="WeightKg" value="@Model.Input.WeightKg" min="35" max="140" class="form-control" placeholder="65" />
+                    </div>
+
+                    <div class="col-12 d-flex flex-wrap gap-2 mt-3">
+                        <button type="submit" class="btn btn-arena-primary flex-grow-1 fw-bold" style="min-height:46px;">
+                            <i data-lucide="user-check" class="me-1" aria-hidden="true"></i> Hoàn tất &amp; Chấp nhận vào @Model.TeamName
+                        </button>
+                        <a asp-action="Index" class="btn btn-arena-outline" style="min-height:46px;">Quay lại</a>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+</div>

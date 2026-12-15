@@ -1,0 +1,103 @@
+@inject AloBall.Web.Security.ISystemSettingsService SettingsService
+@{
+    ViewData["Title"] = "Điều khoản Sử dụng Dịch vụ";
+    var legal = await SettingsService.GetEffectiveSettingsAsync();
+}
+
+<header class="page-heading">
+    <div>
+        <span class="eyebrow">THỎA THUẬN NGƯỜI DÙNG · PHIÊN BẢN @legal.CurrentPolicyVersion</span>
+        <h1>Điều khoản Sử dụng Dịch vụ Xball</h1>
+        <p>Thỏa thuận ràng buộc pháp lý giữa bạn và đơn vị vận hành nền tảng Xball khi sử dụng dịch vụ tại Việt Nam.</p>
+    </div>
+</header>
+
+<div class="creation-layout">
+    <aside class="creation-story">
+        <h2>Chơi đẹp.<br />Minh bạch.<br />Hợp pháp.</h2>
+        <p>Xball xây dựng sân chơi bóng đá phong trào văn minh, không cá độ, không bạo lực và tôn trọng pháp luật Việt Nam.</p>
+        <div class="mt-4 d-flex flex-column gap-2 small">
+            <a asp-controller="Home" asp-action="Privacy" class="text-decoration-none"><i data-lucide="shield-check" class="me-1" aria-hidden="true"></i> Chính sách bảo vệ dữ liệu</a>
+            <a asp-controller="Home" asp-action="Disclaimer" class="text-decoration-none"><i data-lucide="shield-alert" class="me-1" aria-hidden="true"></i> Miễn trừ trách nhiệm</a>
+        </div>
+    </aside>
+
+    <article class="editor-panel">
+        <section class="editor-section">
+            <h2>1. Chấp nhận Điều khoản &amp; Bản chất dịch vụ</h2>
+            <p>Khi tạo tài khoản, truy cập hoặc sử dụng bất kỳ tính năng nào trên <strong>Xball</strong>, bạn xác nhận có đầy đủ năng lực hành vi dân sự theo pháp luật Việt Nam (từ đủ 16 tuổi trở lên hoặc có sự đồng ý của người đại diện theo pháp luật) và đồng ý chịu sự ràng buộc của Điều khoản này cùng <a asp-controller="Home" asp-action="Privacy">Chính sách Bảo vệ Dữ liệu Cá nhân</a> và <a asp-controller="Home" asp-action="Disclaimer">Tuyên bố Miễn trừ Trách nhiệm</a>.</p>
+            <p>Xball là nền tảng công nghệ phần mềm hỗ trợ quản lý đội bóng phong trào (điểm danh, chia đội hình, thống kê, quản lý quỹ nội bộ) và kết nối cộng đồng thể thao. Xball <strong>không phải</strong> tổ chức thể thao chuyên nghiệp, không phải tổ chức tín dụng/trung gian thanh toán và không tổ chức hoạt động cá cược dưới mọi hình thức.</p>
+        </section>
+
+        <section class="editor-section">
+            <h2>2. Tài khoản, Xác thực &amp; Trách nhiệm bảo mật</h2>
+            <ul>
+                <li>Mỗi người dùng chịu trách nhiệm cung cấp thông tin trung thực, chính xác và tự bảo vệ thông tin đăng nhập (mật khẩu, thiết bị, mã mời CLB). Mọi hành vi phát sinh từ tài khoản của bạn được mặc định do chính bạn thực hiện trừ khi bạn đã thông báo kịp thời về việc bị xâm phạm.</li>
+                <li><strong>Tuân thủ xác thực tài khoản (Nghị định 147/2024/NĐ-CP):</strong> Xball có quyền yêu cầu người dùng xác thực số điện thoại di động tại Việt Nam hoặc định danh điện tử trước khi sử dụng các tính năng đăng tin công khai, bình luận, đánh giá hoặc tương tác cộng đồng.</li>
+                <li>Đội trưởng / Quản lý CLB cam kết chỉ thêm thông tin đồng đội khi có sự đồng thuận nội bộ của thành viên và chịu trách nhiệm về tính chính xác của dữ liệu CLB do mình khởi tạo.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>3. Các hành vi bị nghiêm cấm tuyệt đối</h2>
+            <p>Người dùng cam kết <strong>KHÔNG</strong> sử dụng Xball cho bất kỳ hành vi nào sau đây:</p>
+            <ol>
+                <li><strong>Cá độ, đánh bạc, tổ chức cá cược bóng đá hoặc dàn xếp tỉ số</strong> dưới bất kỳ hình thức trực tiếp hay gián tiếp nào (vi phạm Điều 321, 322 Bộ luật Hình sự và Nghị định 06/2017/NĐ-CP).</li>
+                <li><strong>Vu khống, xúc phạm danh dự, nhân phẩm, uy tín</strong> của cá nhân, đội bóng, chủ sân hoặc trọng tài; đăng tải thông tin sai sự thật, kích động bạo lực sân cỏ, phân biệt vùng miền, vi phạm Luật An ninh mạng 2018 và Điều 34 Bộ luật Dân sự 2015.</li>
+                <li><strong>Tấn công kỹ thuật &amp; lạm dụng hệ thống:</strong> Dò quét lỗ hổng trái phép, tấn công từ chối dịch vụ (DDoS), tự động thu thập dữ liệu (scraping/crawling), giả mạo yêu cầu (CSRF/SSRF), tải lên mã độc/tệp giả mạo, chiếm đoạt mã mời CLB hoặc lạm dụng lỗi phần mềm để trục lợi gói dịch vụ/điểm thưởng.</li>
+                <li><strong>Gian lận tài chính &amp; lừa đảo:</strong> Giả mạo số tài khoản quỹ đội, mạo danh chủ sân/trọng tài để lừa đảo tiền cọc, hoặc sử dụng nền tảng để rửa tiền/giao dịch hàng hóa, dịch vụ cấm.</li>
+                <li><strong>Xâm phạm quyền sở hữu trí tuệ:</strong> Tải lên logo, hình ảnh, nội dung vi phạm bản quyền, nhãn hiệu hoặc quyền hình ảnh cá nhân của bên thứ ba mà chưa được phép.</li>
+            </ol>
+            <p>Xball có toàn quyền tạm khóa, chấm dứt tài khoản vĩnh viễn, xóa nội dung vi phạm ngay lập tức mà không cần báo trước và phối hợp cung cấp hồ sơ cho cơ quan nhà nước có thẩm quyền khi phát hiện dấu hiệu vi phạm pháp luật.</p>
+        </section>
+
+        <section class="editor-section">
+            <h2>4. Quy chế Điểm thưởng nội bộ (XB Coin)</h2>
+            <ul>
+                <li><strong>Bản chất phi tiền tệ:</strong> <code>XB Coin</code> là điểm thưởng thi đua nội bộ khép kín (closed-loop loyalty/gamification points) nhằm ghi nhận tinh thần chuyên cần, giữ lửa và uy tín tham gia hoạt động phong trào trên Xball.</li>
+                <li><strong>Không quy đổi thành tiền:</strong> XB Coin <strong>KHÔNG</strong> phải là tiền tệ, tiền ảo, tài sản mã hóa, chứng khoán hay phương tiện thanh toán không dùng tiền mặt; <strong>KHÔNG có giá trị quy đổi ra tiền mặt (VNĐ)</strong> dưới bất kỳ hình thức nào.</li>
+                <li><strong>Nghiêm cấm mua bán ngang hàng:</strong> Nghiêm cấm hành vi mua bán, trao đổi, cầm cố hoặc chuyển nhượng XB Coin lấy tiền thật ngoài hệ thống. Xball có quyền thu hồi hoặc điều chỉnh số dư XB Coin phát sinh do lỗi kỹ thuật, gian lận hoặc vi phạm điều khoản.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>5. Nội dung người dùng (UGC), Đánh giá uy tín &amp; Khiếu nại (24h)</h2>
+            <ul>
+                <li>Người dùng chịu hoàn toàn trách nhiệm pháp lý đối với mọi bài đăng tìm đối, tin nhắn, nhận xét đánh giá sau trận, hình ảnh và thông tin mình đăng tải.</li>
+                <li>Hệ thống đánh giá uy tín và hạn chế bắt đối (Blacklist) được vận hành dựa trên tiêu chí khách quan sau các trận đấu có đối soát 2 chiều. Mọi CLB bị đánh giá tiêu cực hoặc bị hạn chế đều có <strong>quyền gửi khiếu nại kèm bằng chứng</strong> tới Ban quản trị để xem xét vô hiệu hóa đánh giá sai lệch.</li>
+                <li><strong>Cơ chế gỡ bỏ nhanh (Notice &amp; Takedown):</strong> Khi nhận được báo cáo hợp lệ về nội dung xúc phạm danh dự, vi phạm bản quyền hoặc vi phạm pháp luật, Xball sẽ kiểm tra và ẩn/gỡ bỏ nội dung vi phạm trong thời hạn <strong>không quá 24 giờ</strong> kể từ khi tiếp nhận đầy đủ căn cứ.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>6. Quyền sở hữu trí tuệ</h2>
+            <p>Mã nguồn, giao diện, thuật toán chia đội, thương hiệu và tài liệu thuộc hệ thống Xball thuộc quyền sở hữu của đơn vị vận hành Xball. Người dùng giữ quyền sở hữu đối với hình ảnh/logo CLB do mình tải lên và cấp cho Xball giấy phép không độc quyền, miễn phí bản quyền trong phạm vi cần thiết để hiển thị và vận hành tính năng của nền tảng.</p>
+            <p>Các thuật ngữ chiến thuật bóng đá phong trào trên hệ thống mang tính mô tả thể thao phổ thông; Xball hoạt động độc lập và không tuyên bố liên kết chính thức với bất kỳ tổ chức bóng đá quốc tế hay nhà phát hành trò chơi điện tử bên thứ ba nào.</p>
+        </section>
+
+        <section class="editor-section">
+            <h2>7. Giới hạn trách nhiệm, Sửa đổi &amp; Luật áp dụng</h2>
+            <ul>
+                <li>Dịch vụ được cung cấp theo hiện trạng (<em>"as-is"</em>). Trong phạm vi tối đa pháp luật Việt Nam cho phép, tổng trách nhiệm bồi thường của Xball (nếu có) đối với mọi khiếu nại liên quan đến dịch vụ không vượt quá tổng số phí dịch vụ thực tế mà người dùng đã thanh toán trực tiếp cho Xball trong 03 tháng gần nhất (hoặc 0 VNĐ đối với gói miễn phí).</li>
+                <li>Xball có quyền cập nhật Điều khoản này và thông báo trước ít nhất 07 ngày trên nền tảng đối với các thay đổi trọng yếu. Việc tiếp tục sử dụng dịch vụ sau ngày hiệu lực đồng nghĩa với việc bạn chấp nhận bản cập nhật.</li>
+                <li>Điều khoản này được điều chỉnh và giải thích theo <strong>pháp luật nước Cộng hòa Xã hội Chủ nghĩa Việt Nam</strong>. Mọi tranh chấp trước hết được giải quyết thông qua thương lượng thiện chí trong vòng 30 ngày; nếu không thành công sẽ được đưa ra Tòa án nhân dân có thẩm quyền tại Việt Nam giải quyết.</li>
+            </ul>
+        </section>
+
+        <section class="editor-section">
+            <h2>8. Thông tin Đơn vị cung cấp Dịch vụ</h2>
+            <p>
+                <strong>@legal.EntityName</strong><br />
+                Mã số thuế / ĐKKD: <code>@legal.TaxCode</code> · Địa chỉ: @legal.Address<br />
+                Người đại diện theo pháp luật: @legal.LegalRepresentative<br />
+                Email hỗ trợ: <code>@legal.SupportEmail</code> · Email pháp chế: <code>@legal.LegalEmail</code> · Hotline: @legal.Hotline
+            </p>
+        </section>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <a asp-controller="Home" asp-action="Privacy" class="btn btn-arena-primary">Chính sách Bảo vệ Dữ liệu</a>
+            <a asp-controller="Home" asp-action="Disclaimer" class="btn btn-arena-outline">Miễn trừ Trách nhiệm</a>
+            <a asp-controller="Home" asp-action="Explore" class="btn btn-arena-outline">Khám phá sân chơi <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+        </div>
+    </article>
+</div>

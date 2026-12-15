@@ -1,0 +1,215 @@
+@model AloBall.Web.Models.AdminSettingsViewModel
+@{
+    ViewData["Title"] = "Cài đặt Hệ thống (No-Code)";
+    var s = Model.Settings;
+    bool ro = !Model.CanEdit;
+}
+
+<div class="adm-page-head">
+    <div>
+        <div class="adm-eyebrow">ZERO-CODE OPERATIONS CENTER</div>
+        <h1>Cài đặt Hệ thống &amp; Pháp lý Động</h1>
+        <p class="text-muted small mb-0">Mọi thay đổi lưu trực tiếp vào bảng <code>SystemSettings</code> và có hiệu lực tức thì — không cần sửa code hay deploy lại.</p>
+    </div>
+    @if (ro)
+    {
+        <span class="badge bg-warning text-dark px-3 py-2">
+            Chế độ chỉ đọc — Cần quyền SuperAdmin để lưu thay đổi
+        </span>
+    }
+</div>
+
+<ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+        <a asp-action="Settings" asp-route-tab="ops" class="nav-link @(Model.ActiveTab == "ops" ? "active" : "")">
+            <i data-lucide="sliders" class="me-1" aria-hidden="true"></i>Công tắc &amp; Bảo trì
+        </a>
+    </li>
+    <li class="nav-item">
+        <a asp-action="Settings" asp-route-tab="legal" class="nav-link @(Model.ActiveTab == "legal" ? "active" : "")">
+            <i data-lucide="building-2" class="me-1" aria-hidden="true"></i>Pháp nhân &amp; DPO
+        </a>
+    </li>
+    <li class="nav-item">
+        <a asp-action="Settings" asp-route-tab="rules" class="nav-link @(Model.ActiveTab == "rules" ? "active" : "")">
+            <i data-lucide="sliders-horizontal" class="me-1" aria-hidden="true"></i>Thông số Sân chơi
+        </a>
+    </li>
+    <li class="nav-item">
+        <a asp-action="Settings" asp-route-tab="integrations" class="nav-link @(Model.ActiveTab == "integrations" ? "active" : "")">
+            <i data-lucide="plug" class="me-1" aria-hidden="true"></i>Cổng tích hợp
+        </a>
+    </li>
+</ul>
+
+@if (Model.ActiveTab == "ops")
+{
+    <form asp-action="SaveOpsSettings" method="post" class="row g-4">
+        @Html.AntiForgeryToken()
+        <div class="col-12 col-lg-7">
+            <div class="adm-card adm-card-pad">
+                <h2 class="h6 fw-bold mb-3">Feature Flags Bảo mật &amp; Banner Thông báo</h2>
+
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="chkEmailConfirm" name="requireConfirmedEmailOnLogin" value="true" checked="@s.RequireConfirmedEmailOnLogin" disabled="@ro" />
+                    <label class="form-check-label fw-semibold" for="chkEmailConfirm">Bắt buộc xác thực Email khi đăng nhập</label>
+                    <div class="small text-muted">Bật khi bạn đã cấu hình cổng gửi Email thật (Resend / SMTP).</div>
+                </div>
+
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="chkPhoneOtp" name="requireVerifiedPhoneForPublicPosts" value="true" checked="@s.RequireVerifiedPhoneForPublicPosts" disabled="@ro" />
+                    <label class="form-check-label fw-semibold" for="chkPhoneOtp">Bắt buộc xác thực SĐT Việt Nam trước khi đăng bài công khai</label>
+                    <div class="small text-muted">Tuân thủ Nghị định 147/2024/NĐ-CP trên Sàn Cáp kèo, Mượn quân &amp; Đánh giá.</div>
+                </div>
+
+                <hr class="my-3" />
+
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="chkBanner" name="bannerEnabled" value="true" checked="@s.BannerEnabled" disabled="@ro" />
+                    <label class="form-check-label fw-semibold" for="chkBanner">Hiển thị Banner thông báo toàn hệ thống</label>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-12 col-sm-8">
+                        <label class="form-label small fw-semibold">Nội dung Banner</label>
+                        <input type="text" name="bannerText" value="@s.BannerText" class="form-control form-control-sm" placeholder="VD: Giải đấu Xball Summer Cup đang mở đăng ký!" disabled="@ro" maxlength="400" />
+                    </div>
+                    <div class="col-12 col-sm-4">
+                        <label class="form-label small fw-semibold">Kiểu màu Banner</label>
+                        <select name="bannerType" class="form-select form-select-sm" disabled="@ro">
+                            <option value="info" selected="@(s.BannerType == "info")">Thông tin (Xanh dương)</option>
+                            <option value="success" selected="@(s.BannerType == "success")">Sự kiện (Xanh lá)</option>
+                            <option value="warning" selected="@(s.BannerType == "warning")">Lưu ý (Vàng)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="adm-card adm-card-pad border-danger-subtle">
+                <h2 class="h6 fw-bold text-danger mb-2">Danger Zone · Chế độ Bảo trì</h2>
+                <p class="small text-muted">Khi bật, khách truy cập thường nhận trang bảo trì HTTP 503. Quản trị viên vẫn đăng nhập và sử dụng bình thường.</p>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="chkMaint" name="maintenanceMode" value="true" checked="@s.MaintenanceMode" disabled="@ro" />
+                    <label class="form-check-label fw-bold text-danger" for="chkMaint">Kích hoạt Chế độ Bảo trì</label>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Lời nhắn hiển thị trên trang bảo trì</label>
+                    <textarea name="maintenanceMessage" rows="3" class="form-control form-control-sm" disabled="@ro" maxlength="500">@s.MaintenanceMessage</textarea>
+                </div>
+                @if (!ro)
+                {
+                    <button type="submit" class="btn btn-arena-primary w-100 fw-bold">
+                        <i data-lucide="save" class="me-1" aria-hidden="true"></i>Lưu Cài đặt Vận hành
+                    </button>
+                }
+            </div>
+        </div>
+    </form>
+}
+else if (Model.ActiveTab == "legal")
+{
+    <form asp-action="SaveLegalSettings" method="post" class="adm-card adm-card-pad" style="max-width:860px;">
+        @Html.AntiForgeryToken()
+        <h2 class="h6 fw-bold mb-1">Thông tin Pháp nhân, DPO &amp; Phiên bản Chính sách</h2>
+        <p class="small text-muted mb-3">Tự động cập nhật vào Footer tất cả các trang và 3 trang Pháp lý (/Home/Privacy, /Home/Terms, /Home/Disclaimer).</p>
+        <div class="row g-3">
+            <div class="col-12 col-md-7">
+                <label class="form-label small fw-semibold">Tên Công ty / Hộ kinh doanh</label>
+                <input type="text" name="entityName" value="@s.EntityName" class="form-control form-control-sm" disabled="@ro" required />
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="form-label small fw-semibold">Mã số thuế / ĐKKD</label>
+                <input type="text" name="taxCode" value="@s.TaxCode" class="form-control form-control-sm font-monospace" disabled="@ro" required />
+            </div>
+            <div class="col-12 col-md-7">
+                <label class="form-label small fw-semibold">Địa chỉ trụ sở</label>
+                <input type="text" name="address" value="@s.Address" class="form-control form-control-sm" disabled="@ro" />
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="form-label small fw-semibold">Người đại diện pháp luật</label>
+                <input type="text" name="legalRepresentative" value="@s.LegalRepresentative" class="form-control form-control-sm" disabled="@ro" />
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold">Email DPO (Bảo vệ DLCN)</label>
+                <input type="email" name="privacyEmail" value="@s.PrivacyEmail" class="form-control form-control-sm" disabled="@ro" />
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold">Email Pháp chế (Notice &amp; Takedown)</label>
+                <input type="email" name="legalEmail" value="@s.LegalEmail" class="form-control form-control-sm" disabled="@ro" />
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold">Email Bảo mật (Security)</label>
+                <input type="email" name="securityEmail" value="@s.SecurityEmail" class="form-control form-control-sm" disabled="@ro" />
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold">Email Hỗ trợ (CSKH)</label>
+                <input type="email" name="supportEmail" value="@s.SupportEmail" class="form-control form-control-sm" disabled="@ro" />
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold">Hotline</label>
+                <input type="text" name="hotline" value="@s.Hotline" class="form-control form-control-sm font-monospace" disabled="@ro" />
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold">Phiên bản Policy hiện hành</label>
+                <input type="text" name="currentPolicyVersion" value="@s.CurrentPolicyVersion" class="form-control form-control-sm font-monospace" disabled="@ro" />
+            </div>
+        </div>
+        @if (!ro)
+        {
+            <div class="mt-4">
+                <button type="submit" class="btn btn-arena-primary fw-bold">
+                    <i data-lucide="save" class="me-1" aria-hidden="true"></i>Lưu &amp; Đồng bộ Pháp lý ngay
+                </button>
+            </div>
+        }
+    </form>
+}
+else if (Model.ActiveTab == "rules")
+{
+    <form asp-action="SaveRuleSettings" method="post" class="adm-card adm-card-pad" style="max-width:600px;">
+        @Html.AntiForgeryToken()
+        <h2 class="h6 fw-bold mb-3">Thông số Kinh tế &amp; Hạn mức Sân chơi</h2>
+        <div class="row g-3">
+            <div class="col-12 col-sm-6">
+                <label class="form-label small fw-semibold">Mức cọc Mượn cầu thủ (XB Coin)</label>
+                <input type="number" name="loanDepositCoins" value="@s.LoanDepositCoins" min="0" max="200" class="form-control form-control-sm adm-tabular" disabled="@ro" />
+            </div>
+            <div class="col-12 col-sm-6">
+                <label class="form-label small fw-semibold">Giới hạn tin cáp kèo / ngày / CLB</label>
+                <input type="number" name="maxDailyMatchmakingPosts" value="@s.MaxDailyMatchmakingPosts" min="1" max="50" class="form-control form-control-sm adm-tabular" disabled="@ro" />
+            </div>
+        </div>
+        @if (!ro)
+        {
+            <div class="mt-4">
+                <button type="submit" class="btn btn-arena-primary fw-bold">Lưu thông số</button>
+            </div>
+        }
+    </form>
+}
+else
+{
+    <div class="adm-card adm-card-pad" style="max-width:760px;">
+        <h2 class="h6 fw-bold mb-3">Trạng thái Cổng Tích hợp &amp; Hạ tầng Bảo mật (Chỉ xem — không lộ khóa bí mật)</h2>
+        <div class="list-group list-group-flush small">
+            <div class="list-group-item bg-transparent d-flex justify-content-between py-3 px-0">
+                <span><strong>Email Provider</strong> (Xác thực Email &amp; Quên mật khẩu)</span>
+                <span class="badge @(Model.EmailProviderConfigured == "LogFallback" ? "bg-warning text-dark" : "bg-success")">@Model.EmailProviderConfigured</span>
+            </div>
+            <div class="list-group-item bg-transparent d-flex justify-content-between py-3 px-0">
+                <span><strong>SMS / Zalo ZNS OTP Provider</strong> (NĐ 147/2024)</span>
+                <span class="badge @(Model.PhoneOtpProviderConfigured == "LogFallback" ? "bg-warning text-dark" : "bg-success")">@Model.PhoneOtpProviderConfigured</span>
+            </div>
+            <div class="list-group-item bg-transparent d-flex justify-content-between py-3 px-0">
+                <span><strong>DataProtection X.509 Certificate</strong> (<code>DATA_PROTECTION_CERT_BASE64</code>)</span>
+                <span class="badge @(Model.HasDataProtectionCert ? "bg-success" : "bg-secondary")">@(Model.HasDataProtectionCert ? "Đã mã hóa chứng chỉ" : "Lưu bảng PostgreSQL mặc định")</span>
+            </div>
+            <div class="list-group-item bg-transparent d-flex justify-content-between py-3 px-0 gap-3">
+                <span><strong>AllowedHosts Production</strong></span>
+                <code class="text-end">@Model.ConfiguredAllowedHosts</code>
+            </div>
+        </div>
+    </div>
+}

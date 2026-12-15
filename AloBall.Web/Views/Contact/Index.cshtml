@@ -1,0 +1,902 @@
+@model IEnumerable<AloBall.Web.Data.Entities.RefereeRequest>
+@using System.Globalization
+@using System.Text.Json
+@using AloBall.Web.Models
+@using AloBall.Web.Services
+@{
+    ViewData["Title"] = "Đặt sân & Điều phối trọng tài";
+    var currentTab = ViewBag.CurrentTab as string ?? "stadium";
+    var isPlatformAdmin = ViewBag.IsPlatformAdmin as bool? ?? false;
+    var managedTeams = (ViewBag.ManagedTeams as IEnumerable<AloBall.Web.Data.Entities.Team> ?? Enumerable.Empty<AloBall.Web.Data.Entities.Team>()).ToList();
+
+    var venues = (ViewBag.Venues as IEnumerable<AloBall.Web.Data.Entities.PitchVenue> ?? Enumerable.Empty<AloBall.Web.Data.Entities.PitchVenue>()).ToList();
+    var venueMapItems = (ViewBag.VenueMapItems as IEnumerable<PitchMapMarkerDto> ?? venues.Select(v => PitchGeoResolver.ToMapMarker(v))).ToList();
+    var venueMapById = venueMapItems.ToDictionary(m => m.Id, m => m);
+    var publicReferees = (ViewBag.PublicReferees as IEnumerable<PublicRefereeCardDto> ?? Enumerable.Empty<PublicRefereeCardDto>()).ToList();
+    var cities = ViewBag.AvailableCities as IEnumerable<string> ?? Enumerable.Empty<string>();
+    var districts = ViewBag.AvailableDistricts as IEnumerable<string> ?? Enumerable.Empty<string>();
+    var pitchBookings = (ViewBag.PitchBookingRequests as IEnumerable<AloBall.Web.Data.Entities.PitchBookingRequest> ?? Enumerable.Empty<AloBall.Web.Data.Entities.PitchBookingRequest>()).ToList();
+    var tomorrowIso = CompetitionRules.LocalNow.Date.AddDays(1).ToString("yyyy-MM-dd");
+
+    string selectedFormat = ViewBag.SelectedFormat as string ?? "";
+    string selectedSurface = ViewBag.SelectedSurface as string ?? "";
+    decimal? selectedMaxPrice = ViewBag.SelectedMaxPrice as decimal?;
+    int stadiumFilterCount =
+        (string.IsNullOrWhiteSpace(ViewBag.SelectedSearch as string) ? 0 : 1) +
+        (string.IsNullOrWhiteSpace(ViewBag.SelectedCity as string) ? 0 : 1) +
+        (string.IsNullOrWhiteSpace(ViewBag.SelectedDistrict as string) ? 0 : 1) +
+        (string.IsNullOrWhiteSpace(selectedFormat) ? 0 : 1) +
+        (string.IsNullOrWhiteSpace(selectedSurface) ? 0 : 1) +
+        (selectedMaxPrice.HasValue ? 1 : 0);
+
+    var mapPayloadJson = JsonSerializer.Serialize(new
+    {
+        venues = venueMapItems,
+        canBook = managedTeams.Any(),
+        bookingBaseUrl = Url.Action("CreatePitchBookingRequest", "Contact") ?? "/Contact/CreatePitchBookingRequest",
+        detailsBaseUrl = Url.Action("PitchVenueDetails", "Contact") ?? "/Contact/PitchVenueDetails",
+        tomorrowDate = tomorrowIso
+    }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })
+    .Replace("</", "<\\/");
+}
+
+@section Styles {
+    @if (currentTab == "stadium")
+    {
+        <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/lib/leaflet/MarkerCluster.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/lib/leaflet/MarkerCluster.Default.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/css/pitch-radar-map.css" asp-append-version="true" />
+    }
+}
+
+<header class="page-heading editorial-heading">
+    <div>
+        <span class="eyebrow">SÀN ĐẶT SÂN &amp; TRỌNG TÀI XBALL</span>
+        <h1>Đặt sân 3 chạm.<br />Trọng tài chuẩn mực.</h1>
+        <p>Chọn nhanh khung giờ vàng tại cụm sân đối tác, thuê kèm trọng tài uy tín và đồng bộ thẳng vào lịch đội.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+        @if (isPlatformAdmin)
+        {
+            @if (currentTab == "referee")
+            {
+                <a asp-controller="Admin" asp-action="RefereeRequests" class="btn btn-arena-outline">
+                    <i data-lucide="inbox" class="me-1" aria-hidden="true"></i> Hộp thư trọng tài (Admin)
+                </a>
+                <a asp-controller="Admin" asp-action="Referees" class="btn btn-arena-outline">
+                    <i data-lucide="users" class="me-1" aria-hidden="true"></i> Quản lý trọng tài
+                </a>
+            }
+            else
+            {
+                <a asp-controller="Admin" asp-action="PitchBookingRequests" class="btn btn-arena-outline">
+                    <i data-lucide="inbox" class="me-1" aria-hidden="true"></i> Hộp thư đặt sân (Admin)
+                </a>
+                <a asp-controller="Admin" asp-action="PitchVenues" class="btn btn-arena-outline">
+                    <i data-lucide="building-2" class="me-1" aria-hidden="true"></i> Quản lý sân bóng
+                </a>
+            }
+        }
+        @if (managedTeams.Any())
+        {
+            @if (currentTab == "stadium")
+            {
+                <a asp-action="CreatePitchBookingRequest" class="btn btn-arena-primary">
+                    <i data-lucide="plus" class="me-1" aria-hidden="true"></i> Yêu cầu đặt sân mới
+                </a>
+            }
+            else
+            {
+                <a asp-action="CreateRefereeRequest" class="btn btn-arena-primary">
+                    <i data-lucide="plus" class="me-1" aria-hidden="true"></i> Gửi yêu cầu trọng tài
+                </a>
+            }
+        }
+        else if (User.Identity?.IsAuthenticated != true)
+        {
+            <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Index", "Contact", new { tab = currentTab })" class="btn btn-arena-primary">
+                <i data-lucide="log-in" class="me-1" aria-hidden="true"></i> Đăng nhập để gửi yêu cầu đặt lịch
+            </a>
+        }
+    </div>
+</header>
+
+<!-- Navigation Tabs: Sân bóng (Default) & Trọng tài -->
+<div class="d-flex gap-2 gap-sm-3 border-bottom pb-2 mb-4 flex-wrap">
+    <a asp-action="Index" asp-route-tab="stadium"
+       class="btn @(currentTab == "stadium" ? "btn-arena-dark" : "btn-arena-outline") px-4">
+        <i data-lucide="map-pin" class="me-2" aria-hidden="true"></i> Sân bóng (@venues.Count cụm sân)
+    </a>
+    <a asp-action="Index" asp-route-tab="referee"
+       class="btn @(currentTab == "referee" ? "btn-arena-dark" : "btn-arena-outline") px-4">
+        <i data-lucide="flag" class="me-2" aria-hidden="true"></i> Trọng tài (@publicReferees.Count sẵn sàng)
+    </a>
+</div>
+
+@if (currentTab == "stadium")
+{
+    <!-- TAB SÂN BÓNG (GOOGLE MAPS HD RADAR + PLAYTOMIC 3-TAP BOOKING) -->
+    @await Component.InvokeAsync("FlashDealsBanner")
+
+    <!-- CLEAN, UNOBSTRUCTED NATIONWIDE VIETNAM FOOTBALL PITCH RADAR (63 PROVINCES + LIVE OSM) -->
+    <section class="pitch-radar-shell" id="pitchRadarShell" aria-label="Bản đồ toàn bộ sân bóng đá Việt Nam">
+        <!-- Single Slim Command Bar ABOVE Map (Zero controls covering map content) -->
+        <div class="radar-cmd-bar">
+            <div class="radar-search-inline" id="radarSearchBox" role="search">
+                <i data-lucide="search" class="radar-search-icon" aria-hidden="true"></i>
+                <input type="text"
+                       id="radarAddressSearch"
+                       class="radar-search-input"
+                       placeholder="Tìm tên sân, quận/huyện, trường ĐH..."
+                       autocomplete="off"
+                       aria-label="Tìm địa chỉ hoặc sân bóng trên toàn Việt Nam" />
+                <button type="button" id="btnRadarSearchClear" class="radar-search-clear d-none" title="Xóa từ khóa" aria-label="Xóa">
+                    <i data-lucide="x" aria-hidden="true"></i>
+                </button>
+                <div id="radarSearchResults" class="radar-search-results d-none" role="listbox" aria-label="Gợi ý địa điểm &amp; sân bóng"></div>
+            </div>
+
+            <select id="radarProvinceSelect" class="radar-select-pill" aria-label="Chọn 63 tỉnh thành Việt Nam">
+                <option value="all">Toàn quốc (63 tỉnh)</option>
+            </select>
+
+            <div class="radar-segment-group" role="group" aria-label="Bán kính quét">
+                <button type="button" class="radar-seg-btn js-radar-radius" data-radius="5">5km</button>
+                <button type="button" class="radar-seg-btn js-radar-radius active" data-radius="15">15km</button>
+                <button type="button" class="radar-seg-btn js-radar-radius" data-radius="30">30km</button>
+                <button type="button" class="radar-seg-btn js-radar-radius" data-radius="0">Toàn VN</button>
+            </div>
+
+            <div class="radar-cmd-tools">
+                <button type="button" id="btnRadarLocateMe" class="radar-icon-btn" title="Định vị vị trí GPS của tôi" aria-label="Định vị GPS">
+                    <i data-lucide="crosshair" aria-hidden="true"></i><span class="d-none d-xl-inline">GPS</span>
+                </button>
+                <select id="radarLayerSelect" class="radar-select-pill radar-select-layer" aria-label="Kiểu bản đồ">
+                    <option value="roadmap">Đường phố</option>
+                    <option value="hybrid">Vệ tinh</option>
+                    <option value="dark">Tối</option>
+                    <option value="osm">OSM</option>
+                </select>
+                <button type="button" id="btnRadarFullscreen" class="radar-icon-btn" title="Phóng to toàn màn hình (ESC để thoát)" aria-label="Toàn màn hình">
+                    <i data-lucide="maximize-2" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Clean, Unobstructed Map Canvas -->
+        <div class="pitch-radar-stage">
+            <div id="aloballPitchRadarMap"></div>
+
+            <!-- Minimal Translucent Status Chip (top-left, non-intrusive) -->
+            <div class="radar-hud-chip" role="status" aria-live="polite">
+                <span class="gps-pulse-dot is-loading" id="radarGpsDot"></span>
+                <span id="radarGpsStatusText">Đang tải bản đồ sân bóng Việt Nam...</span>
+            </div>
+
+            <!-- Minimal Zoom Controls (bottom-right, compact 34px) -->
+            <div class="radar-zoom-dock" role="group" aria-label="Phóng to thu nhỏ bản đồ">
+                <button type="button" id="btnMapZoomIn" class="radar-ctrl-btn" title="Phóng to (+)" aria-label="Phóng to"><i data-lucide="plus" aria-hidden="true"></i></button>
+                <button type="button" id="btnMapZoomOut" class="radar-ctrl-btn" title="Thu nhỏ (−)" aria-label="Thu nhỏ"><i data-lucide="minus" aria-hidden="true"></i></button>
+                <button type="button" id="btnMapFitRadius" class="radar-ctrl-btn" title="Căn giữa bản đồ" aria-label="Căn giữa"><i data-lucide="target" aria-hidden="true"></i></button>
+            </div>
+
+            <!-- Route Card: ONLY visible when user explicitly clicks "Chỉ đường" -->
+            <div id="radarRouteCard" class="radar-route-card d-none" role="status">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="small text-success fw-bold text-uppercase" style="font-size: 0.68rem;">
+                            <i data-lucide="corner-up-right" class="me-1" aria-hidden="true"></i>Chỉ đường thực tế
+                        </div>
+                        <div class="fw-bold text-truncate" id="radarRouteDest">—</div>
+                    </div>
+                    <button type="button" id="btnRadarCloseRoute" class="btn-close btn-sm" aria-label="Đóng chỉ đường"></button>
+                </div>
+                <div class="radar-route-metrics">
+                    <span class="radar-route-metric-pill"><span id="radarRouteDist">—</span></span>
+                    <span class="radar-route-metric-pill"><span id="radarRouteTime">—</span></span>
+                </div>
+                <div class="small text-muted mb-2" id="radarRouteNote"></div>
+                <a id="radarRouteGmaps" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success w-100 fw-bold">
+                    <i data-lucide="map" class="me-1" aria-hidden="true"></i> Mở dẫn đường trên Google Maps
+                </a>
+            </div>
+        </div>
+
+        <!-- Slim Footer Strip: Source Filter + Compact Legend -->
+        <div class="pitch-radar-footer">
+            <div class="radar-segment-group radar-segment-group--sm" role="group" aria-label="Lọc nguồn sân">
+                <button type="button" class="radar-seg-btn js-radar-source active" data-source="all">Tất cả</button>
+                <button type="button" class="radar-seg-btn js-radar-source" data-source="partner">Đối tác Xball</button>
+                <button type="button" class="radar-seg-btn js-radar-source" data-source="vn">Toàn quốc VN</button>
+            </div>
+            <div class="radar-legend">
+                <span class="radar-legend-item"><span class="legend-dot dot-user"></span> Bạn</span>
+                <span class="radar-legend-item"><span class="legend-dot dot-partner"></span> Đối tác</span>
+                <span class="radar-legend-item"><span class="legend-dot dot-osm"></span> Sân bóng VN</span>
+                <span class="radar-telemetry-pill" id="radarTelemetryText">63 tỉnh thành</span>
+            </div>
+        </div>
+    </section>
+
+    <script id="aloballVenueMapData" type="application/json">@Html.Raw(mapPayloadJson)</script>
+
+    @if (pitchBookings.Any())
+    {
+        <section class="mb-4">
+            <div class="section-heading mb-3">
+                <h2>Yêu cầu đặt sân của đội bạn</h2>
+                <span class="count-tag">@pitchBookings.Count yêu cầu</span>
+            </div>
+
+            <div class="d-flex flex-column gap-3">
+                @foreach (var b in pitchBookings)
+                {
+                    <article class="invitation-card">
+                        <div class="invitation-date">
+                            <strong>@b.ServiceDate.ToString("dd")</strong>
+                            <span>THÁNG @b.ServiceDate.ToString("MM")</span>
+                        </div>
+                        <div class="invitation-main">
+                            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                                @switch (b.Status)
+                                {
+                                    case AloBall.Web.Data.Entities.PitchBookingStatus.Pending:
+                                        <span class="badge bg-secondary-subtle text-secondary">Chờ tiếp nhận</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.PitchBookingStatus.UnderReview:
+                                        <span class="badge bg-info-subtle text-info">Admin đang liên hệ sân</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.PitchBookingStatus.AwaitingTeamDecision:
+                                        <span class="badge bg-warning-subtle text-warning fw-bold">Đã có báo giá đặt sân</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.PitchBookingStatus.Confirmed:
+                                        <span class="badge bg-success text-white">Đã xác nhận đặt sân</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.PitchBookingStatus.Cancelled:
+                                        <span class="badge bg-danger-subtle text-danger">Đã hủy</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.PitchBookingStatus.UnableToFulfill:
+                                        <span class="badge bg-dark-subtle text-dark">Sân đã kín lịch</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.PitchBookingStatus.Completed:
+                                        <span class="badge bg-primary text-white">Hoàn thành</span>
+                                        break;
+                                }
+                                <span class="small text-muted">@b.Team?.Name</span>
+                                <span class="small text-muted">· Sân @b.PitchFormat</span>
+                                <span class="small text-muted">· Thuê @b.PitchCount sân</span>
+                            </div>
+
+                            <h3 class="h5 fw-bold mb-1">@b.PitchVenue?.Name</h3>
+                            <div class="invitation-meta">
+                                <span>@b.PitchVenue?.FullAddress</span>
+                                <span>@b.StartTime.ToString(@"hh\:mm") – @b.EndTime.ToString(@"hh\:mm")</span>
+                                @if (b.BudgetVND.HasValue)
+                                {
+                                    <span>Ngân sách: @b.BudgetVND.Value.ToString("N0") VNĐ</span>
+                                }
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(b.ConfirmedFieldCode))
+                            {
+                                <div class="mt-2 text-success small fw-bold">
+                                    Sân con xác nhận: @b.ConfirmedFieldCode
+                                </div>
+                            }
+
+                            @if (b.Offers.Any())
+                            {
+                                <div class="mt-2 text-primary small fw-semibold">
+                                    @b.Offers.Count() phương án báo giá từ Super Admin
+                                </div>
+                            }
+                        </div>
+                        <a asp-action="PitchBookingRequestDetails" asp-route-id="@b.Id" class="btn btn-arena-outline align-self-center">
+                            Xem chi tiết <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+                        </a>
+                    </article>
+                }
+            </div>
+        </section>
+    }
+
+    <!-- 1-Tap Quick-Filter Chips for Venues -->
+    <div class="quick-filter-bar mb-3" role="group" aria-label="Bộ lọc nhanh cụm sân">
+        <a asp-action="Index" asp-route-tab="stadium"
+           class="qf-chip @(stadiumFilterCount == 0 ? "active" : "")">
+            Tất cả sân
+        </a>
+        <a asp-action="Index" asp-route-tab="stadium" asp-route-format="5 người"
+           class="qf-chip @(selectedFormat == "5 người" ? "active" : "")">
+            Sân 5 người
+        </a>
+        <a asp-action="Index" asp-route-tab="stadium" asp-route-format="7 người"
+           class="qf-chip @(selectedFormat == "7 người" ? "active" : "")">
+            Sân 7 người
+        </a>
+        <a asp-action="Index" asp-route-tab="stadium" asp-route-format="11 người"
+           class="qf-chip @(selectedFormat == "11 người" ? "active" : "")">
+            Sân 11 người
+        </a>
+        <a asp-action="Index" asp-route-tab="stadium" asp-route-surface="Cỏ nhân tạo"
+           class="qf-chip @(selectedSurface == "Cỏ nhân tạo" ? "active" : "")">
+            Cỏ nhân tạo
+        </a>
+        <a asp-action="Index" asp-route-tab="stadium"
+           asp-route-city="@ViewBag.SelectedCity"
+           asp-route-district="@ViewBag.SelectedDistrict"
+           asp-route-search="@ViewBag.SelectedSearch"
+           asp-route-format="@ViewBag.SelectedFormat"
+           asp-route-surface="@ViewBag.SelectedSurface"
+           asp-route-maxPrice="@(selectedMaxPrice.HasValue && selectedMaxPrice.Value <= 600000 ? (decimal?)null : 600000m)"
+           class="qf-chip @(selectedMaxPrice.HasValue && selectedMaxPrice.Value <= 600000 ? "active" : "")">
+            Giá ≤ 600k/h
+        </a>
+        <a asp-action="Index" asp-route-tab="stadium"
+           asp-route-city="@ViewBag.SelectedCity"
+           asp-route-district="@ViewBag.SelectedDistrict"
+           asp-route-format="@ViewBag.SelectedFormat"
+           asp-route-surface="@ViewBag.SelectedSurface"
+           asp-route-maxPrice="@ViewBag.SelectedMaxPrice"
+           asp-route-search="@(string.Equals(ViewBag.SelectedSearch as string, "Phòng thay đồ", StringComparison.OrdinalIgnoreCase) ? "" : "Phòng thay đồ")"
+           class="qf-chip @(string.Equals(ViewBag.SelectedSearch as string, "Phòng thay đồ", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+            Đèn sáng · Thân thiện đội nữ
+        </a>
+        <button type="button" class="qf-chip d-lg-none ms-auto" data-bs-toggle="collapse" data-bs-target="#stadiumFilterCollapse" aria-expanded="@(stadiumFilterCount > 0 ? "true" : "false")">
+            <i data-lucide="sliders-horizontal" aria-hidden="true"></i> Bộ lọc @(stadiumFilterCount > 0 ? $"({stadiumFilterCount})" : "")
+        </button>
+    </div>
+
+    <!-- BỘ LỌC & TÌM KIẾM SÂN BÓNG -->
+    <div class="market-layout">
+        <div class="collapse d-lg-block @(stadiumFilterCount > 0 ? "show" : "")" id="stadiumFilterCollapse">
+            <aside class="market-filter arena-card">
+                <span class="eyebrow">KHÁM PHÁ SÂN THI ĐẤU</span>
+                <h2>Tìm sân bóng phù hợp</h2>
+                <form method="get" class="d-grid gap-3">
+                    <input type="hidden" name="tab" value="stadium" />
+
+                    <div>
+                        <label class="form-label" for="filterSearch">Tên sân hoặc từ khóa</label>
+                        <input id="filterSearch" name="search" value="@ViewBag.SelectedSearch" class="form-control" placeholder="Thành Phát, Cầu Giấy..." />
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="filterCity">Thành phố</label>
+                        <select id="filterCity" name="city" class="form-select">
+                            <option value="">Tất cả thành phố</option>
+                            @foreach (var c in cities)
+                            {
+                                <option value="@c" selected="@(ViewBag.SelectedCity == c)">@c</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="filterDistrict">Quận / Huyện</label>
+                        <select id="filterDistrict" name="district" class="form-select">
+                            <option value="">Tất cả quận/huyện</option>
+                            @foreach (var d in districts)
+                            {
+                                <option value="@d" selected="@(ViewBag.SelectedDistrict == d)">@d</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="filterFormat">Thể thức sân</label>
+                        <select id="filterFormat" name="format" class="form-select">
+                            <option value="">Tất cả thể thức</option>
+                            <option value="5 người" selected="@(selectedFormat == "5 người")">Sân 5 người</option>
+                            <option value="7 người" selected="@(selectedFormat == "7 người")">Sân 7 người</option>
+                            <option value="11 người" selected="@(selectedFormat == "11 người")">Sân 11 người</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="filterSurface">Mặt sân</label>
+                        <select id="filterSurface" name="surface" class="form-select">
+                            <option value="">Tất cả mặt sân</option>
+                            <option value="Cỏ nhân tạo" selected="@(selectedSurface == "Cỏ nhân tạo")">Cỏ nhân tạo</option>
+                            <option value="Cỏ tự nhiên" selected="@(selectedSurface == "Cỏ tự nhiên")">Cỏ tự nhiên</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="filterMaxPrice">Giá tối đa / giờ (VNĐ)</label>
+                        <input id="filterMaxPrice" type="number" name="maxPrice" step="50000" min="0" value="@(selectedMaxPrice?.ToString("0"))" class="form-control" placeholder="VD: 700000" />
+                    </div>
+
+                    <button class="btn btn-arena-dark" type="submit">
+                        <i data-lucide="search" class="me-1" aria-hidden="true"></i> Lọc sân
+                    </button>
+                    <a asp-action="Index" asp-route-tab="stadium" class="text-center small text-muted">Xóa bộ lọc</a>
+                </form>
+
+                <div class="filter-note">
+                    <i data-lucide="info" aria-hidden="true"></i>
+                    <p>Bấm thẳng khung giờ vàng ngay trên thẻ sân để đặt sân trong 3 chạm và tùy chọn thuê kèm trọng tài.</p>
+                </div>
+            </aside>
+        </div>
+
+        <!-- DANH SÁCH SÂN BÓNG -->
+        <section>
+            <div class="section-heading mb-3">
+                <h2>Cụm sân bóng đối tác (<span id="partnerVisibleCount">@venues.Count</span>)</h2>
+                @if (managedTeams.Any())
+                {
+                    <a asp-action="CreatePitchBookingRequest" class="btn btn-sm btn-arena-primary">
+                        <i data-lucide="plus" class="me-1" aria-hidden="true"></i> Đặt sân nhanh
+                    </a>
+                }
+            </div>
+
+            <div id="venueRadiusNotice" class="alert alert-info py-2 px-3 rounded-3 d-none mb-3"></div>
+
+            @if (!venues.Any())
+            {
+                <div class="arena-empty-state">
+                    <i data-lucide="map-pin" aria-hidden="true"></i>
+                    <h3>Không tìm thấy sân bóng phù hợp</h3>
+                    <p>Hãy thử tìm với từ khóa hoặc khu vực quận/huyện khác.</p>
+                </div>
+            }
+            else
+            {
+                <div class="row g-4" id="partnerVenueGrid">
+                    @{ int venueIdx = 0; }
+                    @foreach (var v in venues)
+                    {
+                        venueIdx++;
+                        var fallbackCover = $"/media/brand/pitch-cover-{((venueIdx - 1) % 3) + 1}.svg";
+                        var useCustomImg = !string.IsNullOrWhiteSpace(v.ImageUrl)
+                            && !v.ImageUrl.Contains("images.unsplash.com", StringComparison.OrdinalIgnoreCase);
+                        var markerInfo = venueMapById.GetValueOrDefault(v.Id) ?? PitchGeoResolver.ToMapMarker(v);
+                        var latInvariant = markerInfo.Lat.ToString("F6", CultureInfo.InvariantCulture);
+                        var lngInvariant = markerInfo.Lng.ToString("F6", CultureInfo.InvariantCulture);
+                        var mapsQuery = Uri.EscapeDataString($"{v.Name} {v.FullAddress} {v.District} {v.City}");
+                        var mapsUrl = $"https://www.google.com/maps/search/?api=1&query={mapsQuery}";
+                        var facilityChips = string.IsNullOrWhiteSpace(v.Facilities)
+                            ? Array.Empty<string>()
+                            : v.Facilities.Split(new[] { ',', ';', '·', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(4).ToArray();
+                        var tomorrowDateStr = tomorrowIso;
+
+                        <div class="col-12 col-md-6 js-venue-card-col" data-venue-id="@v.Id" data-lat="@latInvariant" data-lng="@lngInvariant">
+                            <div class="arena-card h-100 p-0 overflow-hidden d-flex flex-column border shadow-sm venue-card-pro">
+                                <div class="position-relative overflow-hidden" style="height: 175px; background: #06281E;">
+                                    <img src="@(useCustomImg ? v.ImageUrl : fallbackCover)"
+                                         alt="@v.Name"
+                                         loading="lazy"
+                                         class="w-100 h-100"
+                                         style="object-fit: cover; display: block;"
+                                         onerror="this.onerror=null;this.src='@fallbackCover';" />
+                                    <div class="position-absolute top-0 start-0 end-0 p-2 d-flex justify-content-between align-items-start gap-2" style="pointer-events: none;">
+                                        <span class="badge bg-dark bg-opacity-75 text-white text-truncate" style="max-width: 66%;">
+                                            @v.District, @v.City
+                                        </span>
+                                        <span class="badge bg-success flex-shrink-0">
+                                            @v.TotalPitches sân con
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="p-3 d-flex flex-column flex-grow-1">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <div>
+                                            <h5 class="fw-bold mb-1">@v.Name</h5>
+                                            <span class="venue-distance-badge d-none js-venue-dist-badge"></span>
+                                        </div>
+                                        <div class="d-flex gap-1 flex-shrink-0">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary py-0 px-2 js-focus-venue-map"
+                                                    data-venue-id="@v.Id"
+                                                    data-lat="@latInvariant"
+                                                    data-lng="@lngInvariant"
+                                                    data-venue-name="@v.Name"
+                                                    title="Định vị trên bản đồ & vẽ cung đường thực tế">
+                                                <i data-lucide="corner-up-right" aria-hidden="true"></i> Đường đi
+                                            </button>
+                                            <a href="@mapsUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Mở trên Google Maps">
+                                                <i data-lucide="map" aria-hidden="true"></i>
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted mb-2">@v.FullAddress</small>
+
+                                    <div class="d-flex gap-1 flex-wrap mb-2">
+                                        <span class="badge bg-light text-dark border">Sân @v.SupportedFormats</span>
+                                        <span class="badge bg-light text-dark border">@v.SurfaceType</span>
+                                        @foreach (var fac in facilityChips)
+                                        {
+                                            <span class="venue-facility-chip"><i data-lucide="check" aria-hidden="true"></i> @fac</span>
+                                        }
+                                    </div>
+
+                                    <!-- Playtomic-Style Quick Time-Slot Pills (AB-12: luôn giữ đúng sân/ngày/khung giờ qua bước đăng nhập) -->
+                                    <div class="venue-timeslots my-2">
+                                        <div class="small text-muted fw-semibold mb-1"><i data-lucide="history" class="me-1 text-success" aria-hidden="true"></i>Chọn nhanh khung giờ vàng:</div>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <a asp-action="CreatePitchBookingRequest" asp-route-venueId="@v.Id" asp-route-date="@tomorrowDateStr" asp-route-start="17:30" asp-route-end="19:00" class="timeslot-pill">17:30 – 19:00</a>
+                                            <a asp-action="CreatePitchBookingRequest" asp-route-venueId="@v.Id" asp-route-date="@tomorrowDateStr" asp-route-start="19:00" asp-route-end="20:30" class="timeslot-pill timeslot-hot">19:00 – 20:30</a>
+                                            <a asp-action="CreatePitchBookingRequest" asp-route-venueId="@v.Id" asp-route-date="@tomorrowDateStr" asp-route-start="20:30" asp-route-end="22:00" class="timeslot-pill">20:30 – 22:00</a>
+                                        </div>
+                                    </div>
+
+                                    @{
+                                        bool isFiveOnly = !string.IsNullOrWhiteSpace(v.SupportedFormats)
+                                            && v.SupportedFormats.Contains("5")
+                                            && !v.SupportedFormats.Contains("7");
+                                        int estPlayers = isFiveOnly ? 10 : 14;
+                                        string estPitchLabel = isFiveOnly ? "sân 5" : "sân 7";
+                                        decimal? estMatch90m = v.IndicativePricePerHour.HasValue
+                                            ? Math.Round(v.IndicativePricePerHour.Value * 1.5m / 10000m, MidpointRounding.AwayFromZero) * 10000m
+                                            : null;
+                                        decimal? estPerPlayer = estMatch90m.HasValue
+                                            ? Math.Ceiling((estMatch90m.Value / estPlayers) / 1000m) * 1000m
+                                            : null;
+                                        string venueZaloText = $"[XBALL] GỢI Ý SÂN BÓNG CHO ĐỘI\n"
+                                            + $"- Sân: {v.Name} ({v.District}, {v.City})\n"
+                                            + $"- Địa chỉ: {v.FullAddress}\n"
+                                            + $"- Giá tham khảo: {(v.IndicativePricePerHour.HasValue ? $"{v.IndicativePricePerHour.Value:N0}đ/giờ" : "Liên hệ")}"
+                                            + (estPerPlayer.HasValue ? $" (~{estPerPlayer.Value / 1000:0}k/người khi chia {estPlayers} người trận 90p)\n" : "\n")
+                                            + $"- Google Maps: {mapsUrl}\n"
+                                            + $"Xem chi tiết & đặt sân: {Context.Request.Scheme}://{Context.Request.Host}/Contact/PitchVenueDetails/{v.Id}";
+                                    }
+                                    <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                        <div>
+                                            <span class="text-muted small">Giá tham khảo:</span>
+                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                <span class="fw-bold text-success">
+                                                    @(v.IndicativePricePerHour.HasValue ? $"{v.IndicativePricePerHour.Value:N0} đ/giờ" : "Liên hệ")
+                                                </span>
+                                                @if (estPerPlayer.HasValue)
+                                                {
+                                                    <span class="ab-venue-per-player" title="Ước tính chi phí mỗi người cho trận 90 phút chia đều @estPlayers người">
+                                                        ~@((estPerPlayer.Value / 1000m).ToString("0"))k/người (@estPitchLabel)
+                                                    </span>
+                                                }
+                                            </div>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-success js-copy-quick-zalo"
+                                                    data-zalo-text="@venueZaloText"
+                                                    data-toast="Đã copy thông tin sân &amp; giá chia/người gửi Zalo!"
+                                                    title="Copy thông tin sân + link Google Maps gửi nhóm Zalo">
+                                                <i data-lucide="clipboard-check" aria-hidden="true"></i> Zalo
+                                            </button>
+                                            @if (estMatch90m.HasValue)
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-info js-open-split-calc"
+                                                        data-pitch-name="@v.Name"
+                                                        data-pitch-fee="@estMatch90m.Value.ToString("0", CultureInfo.InvariantCulture)"
+                                                        data-water="0"
+                                                        data-hourly-price="@(v.IndicativePricePerHour.HasValue ? v.IndicativePricePerHour.Value.ToString("0", CultureInfo.InvariantCulture) : "")"
+                                                        data-duration-minutes="90"
+                                                        data-players="@estPlayers"
+                                                        title="Mở máy tính chia tiền sân &amp; tạo VietQR cho sân này">
+                                                    <i data-lucide="qr-code" aria-hidden="true"></i> Chia
+                                                </button>
+                                            }
+                                            <a asp-action="PitchVenueDetails" asp-route-id="@v.Id" class="btn btn-sm btn-outline-secondary">
+                                                Chi tiết
+                                            </a>
+                                            @if (managedTeams.Any())
+                                            {
+                                                <a asp-action="CreatePitchBookingRequest" asp-route-venueId="@v.Id" class="btn btn-sm btn-arena-primary">
+                                                    Đặt sân
+                                                </a>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+}
+else
+{
+    <!-- TAB TRỌNG TÀI (PUBLIC DIRECTORY + REQUESTS) -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-4">
+            <div class="arena-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="p-2 rounded bg-success-subtle text-success fs-3">
+                        <i data-lucide="shield-check" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold mb-1">Chuyên nghiệp &amp; Chuẩn mực</h6>
+                        <small class="text-muted">Được thẩm định chuyên môn, bắt chuẩn luật sân 5, sân 7 và sân 11.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="arena-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="p-2 rounded bg-primary-subtle text-primary fs-3">
+                        <i data-lucide="banknote" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold mb-1">Minh bạch chi phí</h6>
+                        <small class="text-muted">Báo giá rõ ràng trọn gói. Đội bóng chỉ chốt khi hài lòng với phương án.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="arena-card p-3 h-100">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="p-2 rounded bg-warning-subtle text-warning fs-3">
+                        <i data-lucide="lock" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold mb-1">Bảo mật &amp; Trực tiếp</h6>
+                        <small class="text-muted">SĐT cá nhân trọng tài được ẩn an toàn và chỉ mở khóa khi đội xác nhận chốt.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Public Privacy-Safe Referee Directory -->
+    var selectedRefTier = ViewBag.SelectedRefTier as string ?? "all";
+    <section class="mb-5">
+        <div class="section-heading mb-3">
+            <h2>Danh bạ Trọng tài uy tín Xball</h2>
+            <span class="count-tag">@publicReferees.Count trọng tài hoạt động</span>
+        </div>
+
+        <div class="quick-filter-bar mb-3" role="group" aria-label="Lọc trọng tài theo ngân sách và khu vực">
+            <a asp-action="Index" asp-route-tab="referee" class="qf-chip @(selectedRefTier == "all" ? "active" : "")">
+                Tất cả trọng tài
+            </a>
+            <a asp-action="Index" asp-route-tab="referee" asp-route-refTier="youth" class="qf-chip @(selectedRefTier == "youth" ? "active" : "")">
+                Học đường / Giá mềm (≤ 200k)
+            </a>
+            <a asp-action="Index" asp-route-tab="referee" asp-route-refTier="hanoi" class="qf-chip @(selectedRefTier == "hanoi" ? "active" : "")">
+                Hà Nội
+            </a>
+            <a asp-action="Index" asp-route-tab="referee" asp-route-refTier="hcm" class="qf-chip @(selectedRefTier == "hcm" ? "active" : "")">
+                TP.HCM
+            </a>
+        </div>
+
+        @if (!publicReferees.Any())
+        {
+            <div class="arena-card p-4 text-center text-muted">
+                <p class="mb-2">Danh bạ trọng tài công khai đang được cập nhật. Bạn vẫn có thể gửi yêu cầu điều phối để Admin sắp xếp trọng tài phù hợp nhất.</p>
+                @if (managedTeams.Any())
+                {
+                    <a asp-action="CreateRefereeRequest" class="btn btn-sm btn-arena-primary">Gửi yêu cầu điều phối ngay</a>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var r in publicReferees)
+                {
+                    var refInitials = string.IsNullOrWhiteSpace(r.Name) ? "TT" : r.Name.Trim()[..Math.Min(2, r.Name.Trim().Length)].ToUpperInvariant();
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <article class="arena-card p-3 h-100 d-flex flex-column justify-content-between referee-dir-card">
+                            <div>
+                                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                    <div class="d-flex align-items-center gap-2 min-w-0">
+                                        <div class="referee-avatar-chip flex-shrink-0">@refInitials</div>
+                                        <div class="min-w-0">
+                                            <h3 class="h6 fw-bold mb-0">@r.Name</h3>
+                                            <span class="small text-muted">SĐT mở khóa khi chốt</span>
+                                        </div>
+                                    </div>
+                                    @if (r.IsAvailable)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle flex-shrink-0">Sẵn sàng</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary flex-shrink-0">Đang bận</span>
+                                    }
+                                </div>
+
+                                <p class="small text-muted mb-2">@r.ExperienceSummary</p>
+
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    <span class="venue-facility-chip"><i data-lucide="layout-grid" aria-hidden="true"></i> @r.SupportedFormats</span>
+                                    @if (!string.IsNullOrWhiteSpace(r.ServiceNotes))
+                                    {
+                                        <span class="venue-facility-chip"><i data-lucide="info" aria-hidden="true"></i> @r.ServiceNotes</span>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top mt-2">
+                                <div>
+                                    <small class="text-muted d-block">Phí tham khảo</small>
+                                    <strong class="text-success">@(r.DefaultPriceVND.HasValue ? $"{r.DefaultPriceVND.Value:N0}đ / trận" : "Theo báo giá")</strong>
+                                </div>
+                                @if (managedTeams.Any())
+                                {
+                                    <a asp-action="CreateRefereeRequest" asp-route-refereeId="@r.Id" class="btn btn-sm btn-arena-primary">
+                                        <i data-lucide="check-circle" class="me-1" aria-hidden="true"></i> Chọn trọng tài này
+                                    </a>
+                                }
+                                else if (User.Identity?.IsAuthenticated != true)
+                                {
+                                    <a asp-controller="Account" asp-action="OtpLogin" asp-route-returnUrl="/Contact?tab=referee" class="btn btn-sm btn-outline-success fw-semibold">
+                                        <i data-lucide="zap" class="me-1" aria-hidden="true"></i> Đặt trọng tài
+                                    </a>
+                                }
+                            </div>
+                        </article>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="mt-4">
+        <div class="section-heading mb-3">
+            <h2>Yêu cầu điều phối trọng tài của đội bạn</h2>
+            <span class="count-tag">@Model.Count() yêu cầu</span>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="arena-empty-state">
+                <i data-lucide="flag" aria-hidden="true"></i>
+                <h3>Chưa có yêu cầu trọng tài nào</h3>
+                <p>Đội bạn sắp có trận giao hữu hoặc giải đấu? Hãy chọn trọng tài từ danh bạ trên hoặc tạo yêu cầu để Xball điều phối.</p>
+                @if (managedTeams.Any())
+                {
+                    <a asp-action="CreateRefereeRequest" class="btn btn-arena-primary mt-3">
+                        <i data-lucide="plus" class="me-1" aria-hidden="true"></i> Tạo yêu cầu ngay
+                    </a>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-3">
+                @foreach (var item in Model)
+                {
+                    <article class="invitation-card">
+                        <div class="invitation-date">
+                            <strong>@item.ServiceDate.ToString("dd")</strong>
+                            <span>THÁNG @item.ServiceDate.ToString("MM")</span>
+                        </div>
+                        <div class="invitation-main">
+                            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                                @switch (item.Status)
+                                {
+                                    case AloBall.Web.Data.Entities.RefereeRequestStatus.Pending:
+                                        <span class="badge bg-secondary-subtle text-secondary">Chờ tiếp nhận</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.RefereeRequestStatus.UnderReview:
+                                        <span class="badge bg-info-subtle text-info">Đang xử lý</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.RefereeRequestStatus.AwaitingTeamDecision:
+                                        <span class="badge bg-warning-subtle text-warning fw-bold">Đã có báo giá</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.RefereeRequestStatus.Confirmed:
+                                        <span class="badge bg-success text-white">Đã chốt dịch vụ</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.RefereeRequestStatus.Cancelled:
+                                        <span class="badge bg-danger-subtle text-danger">Đã hủy</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.RefereeRequestStatus.UnableToFulfill:
+                                        <span class="badge bg-dark-subtle text-dark">Không thể đáp ứng</span>
+                                        break;
+                                    case AloBall.Web.Data.Entities.RefereeRequestStatus.Completed:
+                                        <span class="badge bg-primary text-white">Hoàn thành</span>
+                                        break;
+                                }
+                                <span class="small text-muted">@item.Team?.Name</span>
+                                <span class="small text-muted">· Sân @item.MatchFormat</span>
+                                <span class="small text-muted">· Cần @item.RefereeCount trọng tài</span>
+                            </div>
+
+                            <h3 class="h5 fw-bold mb-1">@item.VenueName</h3>
+                            <div class="invitation-meta">
+                                <span>@item.VenueAddress</span>
+                                <span>@item.StartTime.ToString(@"hh\:mm") – @item.EndTime.ToString(@"hh\:mm")</span>
+                                @if (item.BudgetVND.HasValue)
+                                {
+                                    <span>Ngân sách: @item.BudgetVND.Value.ToString("N0") VNĐ</span>
+                                }
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(item.Notes))
+                            {
+                                <p class="small text-muted mt-2 mb-0"><strong>Ghi chú:</strong> @item.Notes</p>
+                            }
+
+                            @if (item.Proposals.Any())
+                            {
+                                <div class="mt-2 text-primary small fw-semibold">
+                                    <i data-lucide="message-square-text" class="me-1" aria-hidden="true"></i> @item.Proposals.Count() phương án báo giá từ Xball
+                                </div>
+                            }
+                        </div>
+                        <a asp-action="RefereeRequestDetails" asp-route-id="@item.Id" class="btn btn-arena-outline align-self-center">
+                            Xem chi tiết <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+                        </a>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+}
+
+@if (currentTab == "stadium")
+{
+    <!-- Community Pitch Contribution Modal (all 63 provinces: student price, phone, lighting, women's locker) -->
+    <div class="modal fade" id="abPitchContributeModal" tabindex="-1" aria-labelledby="abContribModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white rounded-top-4">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="abContribModalLabel">
+                            Đóng góp thông tin sân cộng đồng
+                        </h5>
+                        <div class="small text-white-50" id="abContribTitlePitch">Cập nhật giá giờ học sinh/sinh viên &amp; tiện ích sân</div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form id="abPitchContributeForm" class="modal-body p-3 p-md-4">
+                    <input type="hidden" id="abContribPitchName" />
+                    <input type="hidden" id="abContribProvince" />
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label for="abContribPrice" class="form-label small fw-bold mb-1">Giá giờ tham khảo (VNĐ)</label>
+                            <input id="abContribPrice" type="number" class="form-control form-control-sm" placeholder="VD: 300000" min="50000" max="5000000" step="10000" />
+                        </div>
+                        <div class="col-6">
+                            <label for="abContribPhone" class="form-label small fw-bold mb-1">SĐT chủ sân (nếu biết)</label>
+                            <input id="abContribPhone" type="tel" class="form-control form-control-sm" placeholder="09xx xxx xxx" maxlength="20" />
+                        </div>
+                        <div class="col-12">
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="abContribLighting" checked />
+                                    <label class="form-check-label small fw-semibold" for="abContribLighting">Đèn sáng &amp; an ninh tốt</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="abContribWomenLocker" />
+                                    <label class="form-check-label small fw-semibold" for="abContribWomenLocker">Có phòng thay đồ nữ</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label for="abContribNote" class="form-label small fw-bold mb-1">Ghi chú thêm (khung giờ rẻ cho học sinh/SV)</label>
+                            <input id="abContribNote" type="text" class="form-control form-control-sm" placeholder="VD: Khung 16h30–18h giảm còn 250k/h cho học sinh..." maxlength="220" />
+                        </div>
+                    </div>
+                    <div id="abContribStatus" aria-live="polite"></div>
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Để sau</button>
+                        <button type="submit" class="btn btn-sm btn-arena-primary fw-bold px-3">
+                            <i data-lucide="send" class="me-1" aria-hidden="true"></i>Gửi cập nhật sân
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    @if (currentTab == "stadium")
+    {
+        <script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script>
+        <script src="~/lib/leaflet/leaflet.markercluster.js" asp-append-version="true"></script>
+        <script src="~/js/pitch-radar-map.js" asp-append-version="true"></script>
+    }
+}

@@ -1,0 +1,156 @@
+@model AloBall.Web.Controllers.RegisterViewModel
+@{
+    ViewData["Title"] = "Tạo tài khoản";
+    bool googleAuthEnabled = ViewBag.GoogleAuthEnabled as bool? ?? false;
+    string activeIntent = ViewData["Intent"] as string ?? "captain";
+}
+<div class="auth-layout">
+    <section class="auth-story">
+        <div>
+            <a href="/" class="auth-back-link"><i data-lucide="arrow-left" aria-hidden="true"></i> Về trang giới thiệu Xball</a>
+            <div class="mt-2"><span class="eyebrow">YOUR NEXT CHAPTER</span></div>
+            <h1>Ra sân dễ hơn.<br />Vui hơn cùng<br /><em>anh em phủi.</em></h1>
+            <p>Dù bạn đi đá ké 1 mình, chơi song song 2–3 đội hay làm Đội trưởng — chỉ cần 1 tài khoản miễn phí duy nhất.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3 small text-light opacity-75">
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Không bắt cả đội cài app</span>
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Chia tiền sân VietQR</span>
+            <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Đi đá ké miễn phí</span>
+        </div>
+        <span class="auth-mark" aria-hidden="true">01.</span>
+    </section>
+    <section class="auth-form">
+        <span class="eyebrow text-success">GIA NHẬP CỘNG ĐỒNG PHỦI VIỆT</span>
+        <h2>Tạo tài khoản miễn phí</h2>
+        <p class="mb-3">Chọn loại tài khoản để Xball cấp đúng quyền ngay sau khi tạo nick:</p>
+
+        <div class="d-grid gap-2 mb-3" style="grid-template-columns:1fr 1fr;" role="group" aria-label="Chọn loại tài khoản">
+            <button type="button" class="btn btn-sm @(activeIntent == "player" ? "btn-success" : "btn-outline-secondary") fw-semibold py-2 js-intent-btn" data-intent-url="/LoanMarket" data-intent-name="player" data-account-type="Player">
+                <i data-lucide="user-plus" class="me-1" aria-hidden="true"></i>Người chơi (Đá ké / Vào đội)
+            </button>
+            <button type="button" class="btn btn-sm @(activeIntent != "player" ? "btn-success" : "btn-outline-secondary") fw-semibold py-2 js-intent-btn" data-intent-url="" data-intent-name="captain" data-account-type="TeamLeader">
+                <i data-lucide="shield-plus" class="me-1" aria-hidden="true"></i>Lãnh đội (Tạo &amp; quản lý CLB)
+            </button>
+        </div>
+
+        <div class="ab-otp-quickbox mb-3">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <span class="small fw-bold text-success">Tạo nick siêu tốc qua mã OTP Email</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">10 giây</span>
+            </div>
+            <form asp-action="RequestEmailOtp" method="post" class="d-flex gap-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" class="js-intent-return" value="@(ViewData["ReturnUrl"] ?? (activeIntent == "player" ? "/LoanMarket" : null))" />
+                <input type="hidden" name="intent" class="js-intent-name" value="@activeIntent" />
+                <input name="email" type="email" class="form-control form-control-sm" placeholder="Nhập email nhận mã 6 số..." autocomplete="email" required />
+                <button type="submit" class="btn btn-success btn-sm fw-bold text-nowrap px-3">Gửi mã OTP</button>
+            </form>
+        </div>
+
+        @if (googleAuthEnabled)
+        {
+            <form asp-action="ExternalLogin" method="post" class="mb-3">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="provider" value="Google" />
+                <input type="hidden" name="intent" class="js-intent-name" value="@activeIntent" />
+                <input type="hidden" name="returnUrl" class="js-intent-return" value="@ViewData["ReturnUrl"]" />
+                <button type="submit" class="btn btn-arena-outline w-100 d-flex align-items-center justify-content-center gap-2 py-2">
+                    <i data-lucide="chrome" class="text-danger" aria-hidden="true"></i>
+                    <span>Đăng ký 1 chạm bằng Google</span>
+                </button>
+            </form>
+        }
+        <div class="text-center small text-muted my-2">hoặc tạo tài khoản bằng mật khẩu</div>
+
+        <form asp-action="Register" method="post">
+            <input type="hidden" name="returnUrl" class="js-intent-return" value="@(ViewData["ReturnUrl"] ?? (activeIntent == "player" ? "/LoanMarket" : null))" />
+            <input type="hidden" asp-for="AccountType" class="js-account-type" value="@(activeIntent == "captain" ? "TeamLeader" : "Player")" />
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            @if (ViewData["DuplicateAccountEmail"] is string dupEmail && !string.IsNullOrWhiteSpace(dupEmail))
+            {
+                bool dupHasPassword = ViewData["DuplicateAccountHasPassword"] as bool? ?? true;
+                <div class="alert alert-warning py-2 px-3 small mb-3" id="duplicateAccountAlert">
+                    <div class="fw-bold mb-1"><i data-lucide="alert-triangle" class="me-1" aria-hidden="true"></i> Tài khoản đã tồn tại trên Xball</div>
+                    <p class="mb-2">
+                        Email <strong>@dupEmail</strong> đã được đăng ký@(dupHasPassword ? "" : " (tạo nhanh qua Gmail OTP)").
+                        Dữ liệu tài khoản Gmail OTP và tài khoản mật khẩu được liên kết chung 1 tài khoản duy nhất.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a asp-action="OtpLogin" asp-route-email="@dupEmail" asp-route-returnUrl="@ViewData["ReturnUrl"]" class="btn btn-success btn-sm fw-bold">
+                            <i data-lucide="zap" class="me-1" aria-hidden="true"></i> Đăng nhập bằng OTP Gmail
+                        </a>
+                        @if (dupHasPassword)
+                        {
+                            <a asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" class="btn btn-outline-dark btn-sm fw-semibold">
+                                Đăng nhập bằng mật khẩu
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label">Họ và tên của bạn</label>
+                <input asp-for="FullName" class="form-control" autocomplete="name" placeholder="VD: Nguyễn Minh Hải" required />
+                <span asp-validation-for="FullName" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label">Địa chỉ Email</label>
+                <input asp-for="Email" type="email" class="form-control" autocomplete="username" placeholder="ban@gmail.com" required />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label">Mật khẩu</label>
+                <div class="pw-field">
+                    <input asp-for="Password" type="password" class="form-control" autocomplete="new-password" placeholder="Ít nhất 8 ký tự (chữ + số)" required minlength="8" />
+                    <button type="button" class="pw-toggle" aria-label="Hiện hoặc ẩn mật khẩu" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';window.abSetIcon?.(this.firstElementChild,i.type==='password'?'eye':'eye-off')"><i data-lucide="eye" aria-hidden="true"></i></button>
+                </div>
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="ConfirmPassword" class="form-label">Nhập lại mật khẩu</label>
+                <div class="pw-field">
+                    <input asp-for="ConfirmPassword" type="password" class="form-control" autocomplete="new-password" placeholder="Nhập lại mật khẩu" required />
+                    <button type="button" class="pw-toggle" aria-label="Hiện hoặc ẩn mật khẩu" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';window.abSetIcon?.(this.firstElementChild,i.type==='password'?'eye':'eye-off')"><i data-lucide="eye" aria-hidden="true"></i></button>
+                </div>
+                <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+            </div>
+            <div class="form-check mb-4">
+                <input asp-for="AcceptTerms" class="form-check-input" type="checkbox" required />
+                <label asp-for="AcceptTerms" class="form-check-label small">
+                    Tôi xác nhận từ đủ 16 tuổi (hoặc có sự đồng ý của người giám hộ) và đồng ý với
+                    <a asp-controller="Home" asp-action="Terms" target="_blank" rel="noopener noreferrer">Điều khoản sử dụng</a>,
+                    <a asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener noreferrer">Chính sách bảo vệ dữ liệu cá nhân</a>
+                    và <a asp-controller="Home" asp-action="Disclaimer" target="_blank" rel="noopener noreferrer">Tuyên bố miễn trừ trách nhiệm</a> của Xball.
+                </label>
+                <div><span asp-validation-for="AcceptTerms" class="text-danger small"></span></div>
+            </div>
+            <button type="submit" class="btn btn-arena-primary">Tạo tài khoản &amp; Vào sân <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+        </form>
+        <div class="auth-switch">Đã có tài khoản Xball? <a asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]">Đăng nhập ngay</a></div>
+        <div class="text-center mt-2"><a asp-controller="LoanMarket" asp-action="Index" class="small text-muted text-decoration-none">Xem trước các kèo đá ké đang mở không cần đăng nhập →</a></div>
+    </section>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var btns = document.querySelectorAll('.js-intent-btn');
+            var returnInputs = document.querySelectorAll('.js-intent-return');
+            var intentInputs = document.querySelectorAll('.js-intent-name');
+            var accountTypeInputs = document.querySelectorAll('.js-account-type');
+            btns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    btns.forEach(function (b) { b.classList.remove('btn-success'); b.classList.add('btn-outline-secondary'); });
+                    btn.classList.remove('btn-outline-secondary');
+                    btn.classList.add('btn-success');
+                    var target = btn.getAttribute('data-intent-url') || '';
+                    var intentName = btn.getAttribute('data-intent-name') || 'player';
+                    var acctType = btn.getAttribute('data-account-type') || 'Player';
+                    returnInputs.forEach(function (inp) { inp.value = target; });
+                    intentInputs.forEach(function (inp) { inp.value = intentName; });
+                    accountTypeInputs.forEach(function (inp) { inp.value = acctType; });
+                });
+            });
+        })();
+    </script>
+}

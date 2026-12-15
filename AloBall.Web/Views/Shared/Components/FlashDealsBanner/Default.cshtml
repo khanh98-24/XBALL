@@ -1,0 +1,88 @@
+@model AloBall.Web.Models.FlashDealBannerViewModel
+
+@if (Model.Deals.Any())
+{
+    var topDeal = Model.Deals.First();
+    var collapseId = "abFlashDealsExpand_" + Guid.NewGuid().ToString("N")[..6];
+    <section class="ab-flash-strip mb-3" aria-label="Sân trống giờ chót giá ưu đãi">
+        <div class="ab-flash-strip__bar">
+            <div class="d-flex align-items-center gap-2 min-w-0 flex-wrap flex-grow-1">
+                <span class="badge bg-warning text-dark fw-bold flex-shrink-0">FLASH DEALS (@Model.Deals.Count)</span>
+                <span class="small fw-semibold" style="min-width:0;overflow-wrap:anywhere;">
+                    @topDeal.PitchName · <strong class="text-success">@topDeal.DealPriceVnd.ToString("N0")đ</strong>
+                    <span class="badge bg-danger ms-1">-@topDeal.DiscountPercent%</span>
+                    <span class="opacity-75 ms-1 text-nowrap">(@topDeal.KickoffAt.ToString("HH:mm dd/MM"))</span>
+                </span>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <button type="button" class="btn btn-sm btn-outline-warning py-1 px-2 fw-semibold" data-bs-toggle="collapse" data-bs-target="#@collapseId" aria-expanded="false">
+                    Xem ưu đãi <i data-lucide="chevron-down" class="ms-1" aria-hidden="true"></i>
+                </button>
+                <a asp-controller="PartnerPortal" asp-action="Index" asp-route-tab="pitch" class="btn btn-sm btn-arena-primary py-1 px-3 fw-bold">
+                    Săn ngay
+                </a>
+            </div>
+        </div>
+
+        <div class="collapse mt-2" id="@collapseId">
+            <div class="row g-2 pt-2 border-top border-secondary border-opacity-25">
+                @foreach (var d in Model.Deals.Take(3))
+                {
+                    <div class="col-12 col-lg-4">
+                        <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between gap-2 ab-flash-deal-card">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                    <span class="badge bg-danger fw-bold">-@d.DiscountPercent%</span>
+                                    <span class="small fw-semibold text-success">@d.Region</span>
+                                </div>
+                                <div class="fw-bold">@d.PitchName @(!string.IsNullOrWhiteSpace(d.FieldCode) ? $"· {d.FieldCode}" : "")</div>
+                                <div class="small text-muted mb-1">
+                                    <i data-lucide="clock" class="text-warning me-1" aria-hidden="true"></i><strong>@d.KickoffAt.ToString("HH:mm · dd/MM")</strong> (@d.DurationMinutes phút)
+                                </div>
+                                <div class="d-flex align-items-baseline gap-2 mb-1">
+                                    <span class="h6 fw-bold text-success mb-0">@d.DealPriceVnd.ToString("N0")đ</span>
+                                    <span class="small text-muted text-decoration-line-through">@d.OriginalPriceVnd.ToString("N0")đ</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(d.Note))
+                                {
+                                    <p class="small text-muted mb-1">@d.Note</p>
+                                }
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                @if (Model.IsAuthenticated && Model.ManagedTeams.Any())
+                                {
+                                    <form asp-controller="PartnerPortal" asp-action="ClaimFlashDeal" method="post" class="d-flex gap-1 flex-grow-1">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="dealId" value="@d.Id" />
+                                        @if (Model.ManagedTeams.Count == 1)
+                                        {
+                                            <input type="hidden" name="teamId" value="@Model.ManagedTeams[0].Id" />
+                                        }
+                                        else
+                                        {
+                                            <select name="teamId" class="form-select form-select-sm">
+                                                @foreach (var mt in Model.ManagedTeams)
+                                                {
+                                                    <option value="@mt.Id">@mt.Name</option>
+                                                }
+                                            </select>
+                                        }
+                                        <button type="submit" class="btn btn-sm btn-arena-primary fw-bold flex-shrink-0">Chốt 1 chạm</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <a asp-controller="PartnerPortal" asp-action="Index" class="btn btn-sm btn-arena-primary fw-bold flex-grow-1">Chốt sân</a>
+                                }
+                                <button type="button" class="btn btn-sm btn-outline-success js-copy-quick-zalo" data-zalo-text="@d.ZaloShareText" data-toast="Đã copy kèo Flash Deal gửi Zalo!" title="Copy gửi nhóm Zalo">
+                                    <i data-lucide="clipboard-check" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}

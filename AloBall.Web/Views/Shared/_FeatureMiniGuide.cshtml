@@ -1,0 +1,137 @@
+@{
+    var ctrl = (ViewContext.RouteData.Values["controller"]?.ToString() ?? "").ToLowerInvariant();
+    var act = (ViewContext.RouteData.Values["action"]?.ToString() ?? "").ToLowerInvariant();
+
+    (string Key, string Icon, string Title, string[] Steps)? guide = (ctrl, act) switch
+    {
+        ("teams", "players") => (
+            "teams-players", "id-card", "Đội hình & Miniface",
+            new[] { "Chạm nút Miniface để xem thẻ chỉ số cầu thủ", "Gửi link để anh em tự nhận hồ sơ", "Lọc nhanh theo tên hoặc vị trí" }
+        ),
+        ("teams", "finance") or ("finance", _) => (
+            "finance", "qr-code", "Quỹ đội & Chia tiền VietQR",
+            new[] { "Tạo đợt thu/chi hoặc lấy từ trận đấu", "Chia đều tiền sân tự động bằng VietQR", "Đánh dấu đã nộp chỉ 1 chạm" }
+        ),
+        ("teams", "messages") or ("teams", "chat") => (
+            "teams-chat", "message-circle", "Nhắn tin nội bộ CLB",
+            new[] { "Chọn cầu thủ để nhắn riêng 1–1", "Đăng thông báo chung cho cả đội", "Theo dõi tin chưa đọc ngay tại hộp thư" }
+        ),
+        ("teams", "index") or ("teams", "details") or ("teams", "dashboard") => (
+            "teams-hub", "shield-check", "Quản lý CLB",
+            new[] { "Chọn hoặc tạo CLB miễn phí", "Mời cầu thủ qua link Zalo", "Quản lý điểm danh, chia đội & quỹ sân" }
+        ),
+        ("attendance", _) => (
+            "attendance", "calendar-check", "Điểm danh qua Zalo",
+            new[] { "Tạo buổi đá mới", "Copy link gửi nhóm Zalo để đội tự báo Có mặt/Nghỉ", "Chốt điểm danh để tự cộng XB Coin" }
+        ),
+        ("matches", _) => (
+            "matches-tactics", "git-fork", "Trận đấu & Xây dựng đội hình",
+            new[] { "Bấm Chia đội cân trình tự động", "Kéo thả cầu thủ trong Xây dựng đội hình để đổi vị trí/sơ đồ", "Nhập tỉ số & chia tiền sân VietQR" }
+        ),
+        ("firekeeping", _) => (
+            "firekeeping", "flame", "Giữ Lửa & XB Coin",
+            new[] { "Điểm danh, ghi bàn, kiến tạo & thắng trận tự cộng AB", "Bấm \"Xem sổ\" đối soát từng điểm", "Cuối tháng chốt trao cúp MVP" }
+        ),
+        ("matchmaking", _) => (
+            "matchmaking", "swords", "Tìm đối giao lưu",
+            new[] { "Đăng kèo chọn sân, giờ & gu đá", "Nhận hoặc gửi lời thách đấu cân trình", "Xác nhận tỉ số 2 bên để cộng Sao Xball" }
+        ),
+        ("loanmarket", _) => (
+            "loanmarket", "user-plus", "Chợ Mượn Cầu Thủ 2 Chiều",
+            new[] { "Tab \"Đội tìm người\": cầu thủ bấm Ứng tuyển", "Tab \"Cầu thủ sẵn sàng\": đội trưởng Chốt mượn 1 chạm", "Tự thêm vào điểm danh & chia tiền sân" }
+        ),
+        ("tournaments", _) => (
+            "tournaments", "trophy", "Giải đấu Phủi Mini",
+            new[] { "Tạo giải League/Cup trong 30 giây", "Gửi mã mời cho các đội đăng ký", "Tự động xếp lịch, tính BXH & Vua phá lưới" }
+        ),
+        ("leaderboard", _) => (
+            "leaderboard", "star", "Bảng Xếp Hạng Sao Xball",
+            new[] { "Đá giao lưu có xác nhận 2 bên để cộng sao (Thắng +3 · Hòa +1)", "Chạm vào CLB bất kỳ xem lịch sử đối đầu" }
+        ),
+        ("concierge", _) => (
+            "concierge", "layers", "Thi đấu trọn gói A–Z",
+            new[] { "Chọn khu vực, khung giờ & nhu cầu", "Xball ghép đối, giữ sân & cử trọng tài", "Cả đội chỉ việc ra sân thi đấu" }
+        ),
+        ("contact", _) => (
+            "contact", "map-pin", "Đặt sân & Trọng tài",
+            new[] { "Lọc cụm sân hoặc trọng tài theo quận/huyện", "Gửi yêu cầu lịch đá trực tiếp", "Nhận báo giá & xác nhận nhanh" }
+        ),
+        ("partnerportal", _) => (
+            "partnerportal", "zap", "Săn sân Flash Deals",
+            new[] { "Chọn khung giờ sân trống giá ưu đãi giờ chót", "Chốt giữ sân 1 chạm cho CLB của bạn" }
+        ),
+        ("admin", "coindistribution") => (
+            "admin-coin", "coins", "Admin phân phối XB Coin",
+            new[] { "Tìm CLB hoặc Đội trưởng cần cấp", "Chọn mốc nhanh (+50/+100/+500) hoặc nhập số lượng", "Bấm Cấp để cộng thẳng vào ví XB Coin" }
+        ),
+        _ => null
+    };
+}
+
+@if (guide != null)
+{
+    var g = guide.Value;
+    <aside class="ab-mini-guide" data-guide-key="@g.Key" role="note" aria-label="Hướng dẫn nhanh @g.Title" hidden>
+        <div class="ab-mini-guide__inner">
+            <div class="ab-mini-guide__badge">
+                <i data-lucide="@g.Icon" aria-hidden="true"></i>
+                <span>@g.Title</span>
+            </div>
+            <ol class="ab-mini-guide__steps">
+                @for (int i = 0; i < g.Steps.Length; i++)
+                {
+                    <li>
+                        <span class="ab-mini-guide__num">@(i + 1)</span>
+                        <span>@g.Steps[i]</span>
+                    </li>
+                }
+            </ol>
+            <button type="button" class="ab-mini-guide__close" data-guide-dismiss aria-label="Ẩn hướng dẫn nhanh" title="Đã hiểu, ẩn gọn">
+                <span>Ẩn</span>
+                <i data-lucide="x" aria-hidden="true"></i>
+            </button>
+        </div>
+    </aside>
+    <div class="ab-mini-guide-reopen-wrap" data-guide-reopen-wrap="@g.Key">
+        <button type="button" class="ab-mini-guide-reopen" data-guide-reopen="@g.Key" title="Xem hướng dẫn nhanh @g.Title">
+            <i data-lucide="lightbulb" aria-hidden="true"></i>
+            <span>Hướng dẫn nhanh</span>
+        </button>
+    </div>
+    <script>
+        (function () {
+            var guideKey = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(g.Key));
+            var storageKey = 'ab-mini-guide-v2:' + guideKey;
+            var bar = document.querySelector('.ab-mini-guide[data-guide-key="' + guideKey + '"]');
+            var reopenWrap = document.querySelector('[data-guide-reopen-wrap="' + guideKey + '"]');
+            if (!bar || !reopenWrap) return;
+
+            function setHidden(hidden) {
+                bar.hidden = hidden;
+                reopenWrap.hidden = !hidden;
+            }
+
+            try {
+                var saved = localStorage.getItem(storageKey);
+                // Mặc định thu gọn thành nút nhỏ để không che nội dung chính; chỉ mở rộng nếu người dùng chủ động bật
+                setHidden(saved !== '0');
+            } catch (e) { setHidden(true); }
+
+            var dismissBtn = bar.querySelector('[data-guide-dismiss]');
+            if (dismissBtn) {
+                dismissBtn.addEventListener('click', function () {
+                    setHidden(true);
+                    try { localStorage.setItem(storageKey, '1'); } catch (e) { }
+                });
+            }
+
+            var reopenBtn = reopenWrap.querySelector('[data-guide-reopen]');
+            if (reopenBtn) {
+                reopenBtn.addEventListener('click', function () {
+                    setHidden(false);
+                    try { localStorage.setItem(storageKey, '0'); } catch (e) { }
+                });
+            }
+        })();
+    </script>
+}

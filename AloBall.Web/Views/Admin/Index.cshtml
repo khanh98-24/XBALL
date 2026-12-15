@@ -1,0 +1,197 @@
+@model IEnumerable<AloBall.Web.Data.Entities.ReviewDisputeAppeal>
+@{
+    ViewData["Title"] = "Platform Admin - Quản Trị Đánh Giá & Blacklist";
+    var blacklistedTeams = ViewBag.BlacklistedTeams as IEnumerable<AloBall.Web.Data.Entities.Team> ?? Enumerable.Empty<AloBall.Web.Data.Entities.Team>();
+    var flaggedReviews = ViewBag.FlaggedReviews as IEnumerable<AloBall.Web.Data.Entities.TeamMatchReview> ?? Enumerable.Empty<AloBall.Web.Data.Entities.TeamMatchReview>();
+}
+
+<div class="adm-page-head">
+    <div>
+        <div class="adm-eyebrow">QUẢN TRỊ CỘNG ĐỒNG &amp; UY TÍN</div>
+        <h1>Khiếu nại 1 sao &amp; Blacklist</h1>
+        <p class="text-muted small mb-0">Xử lý khiếu nại đánh giá đối thủ 1 sao, điều phối và gỡ hạn chế bắt đối.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="Moderation" class="btn btn-sm btn-outline-danger fw-semibold">
+            <i data-lucide="shield-alert" class="me-1" aria-hidden="true"></i>Kiểm duyệt 24h &amp; Từ khóa
+        </a>
+        <a asp-action="Teams" class="btn btn-sm btn-outline-secondary fw-semibold">
+            <i data-lucide="shield-check" class="me-1" aria-hidden="true"></i>Tất cả CLB
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Danh sách Đội Bị Blacklist -->
+    <div class="col-12 col-lg-5">
+        <div class="arena-card p-4">
+            <h5 class="fw-bold text-dark mb-3">
+                Đội Bị Hạn Chế Bắt Đối (@blacklistedTeams.Count())
+            </h5>
+            @if (!blacklistedTeams.Any())
+            {
+                <div class="text-center py-4 text-muted small bg-light rounded-3">
+                    Hiện không có đội bóng nào bị hạn chế bắt đối.
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var t in blacklistedTeams)
+                    {
+                        <div class="list-group-item px-0 py-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h6 class="fw-bold mb-0 text-dark">@t.Name</h6>
+                                <span class="badge bg-danger">Blacklisted</span>
+                            </div>
+                            <small class="text-danger d-block mt-1">Lý do: @t.MatchmakingRestrictionReason</small>
+                            <small class="text-muted d-block">Đánh giá TB: @t.AverageRating <i data-lucide="star" class="text-warning" aria-hidden="true"></i> (@t.ValidReviewCount lượt)</small>
+                            <form asp-action="ManualUnrestrict" method="post" class="mt-2">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="teamId" value="@t.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    <i data-lucide="unlock" class="me-1" aria-hidden="true"></i> Gỡ Hạn Chế
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Danh sách Khiếu nại Cần Xử lý -->
+    <div class="col-12 col-lg-7">
+        <div class="arena-card p-4">
+            <h5 class="fw-bold text-dark mb-3">
+                Yêu Cầu Giải Trình & Khiếu Nại
+            </h5>
+            @if (!Model.Any())
+            {
+                <div class="text-center py-4 text-muted small bg-light rounded-3">
+                    Chưa có khiếu nại nào từ các đội bóng.
+                </div>
+            }
+            else
+            {
+                @foreach (var appeal in Model)
+                {
+                    <div class="border rounded-3 p-3 mb-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <h6 class="fw-bold mb-0 text-dark">CLB Khiếu Nại: @appeal.Team.Name</h6>
+                                <small class="text-muted">Trận gặp: @appeal.Review.ReviewerTeam.Name (@appeal.CreatedAt.ToString("dd/MM/yyyy HH:mm"))</small>
+                            </div>
+                            <span class="badge @(appeal.IsResolved ? "bg-success" : "bg-warning text-dark")">
+                                @(appeal.IsResolved ? "Đã xử lý" : "Chờ thẩm định")
+                            </span>
+                        </div>
+
+                        <div class="p-2 bg-white rounded-2 mb-2 small">
+                            <div><strong>Nội dung đánh giá đối thủ (1 sao):</strong> "@appeal.Review.Comment"</div>
+                            <div class="mt-1 text-primary"><strong>Giải trình của đội:</strong> "@appeal.AppealReason"</div>
+                        </div>
+
+                        @if (!appeal.IsResolved)
+                        {
+                            <form asp-action="ResolveAppeal" method="post" class="mt-2">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="appealId" value="@appeal.Id" />
+                                <div class="mb-2">
+                                    <input type="text" name="adminNote" class="form-control form-control-sm" placeholder="Ghi chú thẩm định của Platform Admin..." required />
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button type="submit" name="invalidateReview" value="true" class="btn btn-success btn-sm flex-grow-1">
+                                        <i data-lucide="check" class="me-1" aria-hidden="true"></i> Chấp Thuận & Vô Hiệu 1 Sao (Gỡ Blacklist)
+                                    </button>
+                                    <button type="submit" name="invalidateReview" value="false" class="btn btn-outline-danger btn-sm flex-grow-1">
+                                        <i data-lucide="x" class="me-1" aria-hidden="true"></i> Bác Khiếu Nại (Giữ Blacklist)
+                                    </button>
+                                </div>
+                            </form>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="arena-card p-4">
+            <h5 class="fw-bold text-dark mb-3">
+                Đánh Giá 1 Sao / Báo Cáo Cần Thẩm Định (@flaggedReviews.Count())
+            </h5>
+            @if (!flaggedReviews.Any())
+            {
+                <div class="text-center py-4 text-muted small bg-light rounded-3">
+                    Không có đánh giá 1 sao nào cần thẩm định.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Thời gian</th>
+                                <th>Đội Đánh Giá</th>
+                                <th>Đội Bị Đánh Giá</th>
+                                <th>Lý Do / Nhận Xét</th>
+                                <th>Trạng Thái Đội</th>
+                                <th>Thao Tác Admin</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var rev in flaggedReviews)
+                            {
+                                <tr>
+                                    <td><small class="text-muted">@rev.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small></td>
+                                    <td><strong>@rev.ReviewerTeam.Name</strong></td>
+                                    <td><strong>@rev.TargetTeam.Name</strong></td>
+                                    <td><span class="text-danger"><i data-lucide="star" class="me-1" aria-hidden="true"></i>1 sao:</span> @rev.Comment</td>
+                                    <td>
+                                        @if (rev.TargetTeam.IsRestrictedFromMatchmaking)
+                                        {
+                                            <span class="badge bg-danger">Đang bị hạn chế</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">Bình thường</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (!rev.TargetTeam.IsRestrictedFromMatchmaking)
+                                        {
+                                            <form asp-action="SetTeamBlacklist" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="teamId" value="@rev.TargetTeamId" />
+                                                <input type="hidden" name="isRestricted" value="true" />
+                                                <input type="hidden" name="reason" value="Bị báo cáo vi phạm qua đánh giá 1 sao: @rev.Comment" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                    <i data-lucide="ban" class="me-1" aria-hidden="true"></i> Áp Dụng Blacklist
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <form asp-action="SetTeamBlacklist" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="teamId" value="@rev.TargetTeamId" />
+                                                <input type="hidden" name="isRestricted" value="false" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                                    <i data-lucide="unlock" class="me-1" aria-hidden="true"></i> Gỡ Blacklist
+                                                </button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

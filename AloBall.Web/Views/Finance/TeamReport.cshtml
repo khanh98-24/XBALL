@@ -1,0 +1,465 @@
+@model AloBall.Web.Models.TeamFinanceReportViewModel
+@using AloBall.Web.Models
+@{
+    ViewData["Title"] = $"Báo cáo tài chính & Quỹ đội - {Model.TeamName}";
+    var personalDebt = ViewBag.PersonalDebtSummary as PersonalConsolidatedDebtDto ?? new PersonalConsolidatedDebtDto();
+    var transparentExpenses = ViewBag.TransparentExpenses as List<TransparentExpenseItemDto> ?? new();
+}
+
+@await Html.PartialAsync("_TeamNavigation", Model.TeamId)
+
+<div class="container-fluid px-0">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <span class="eyebrow">QUẢN LÝ QUỸ &amp; THU CHI CLB</span>
+            <h2 class="h3 fw-bold mb-1 text-dark">Báo Cáo Tài Chính &amp; Thu Tiền Trận</h2>
+            <p class="text-muted small mb-0">Theo dõi ngân sách, số tiền các trận đấu, tình trạng đóng quỹ của từng cầu thủ và xuất dữ liệu báo cáo.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <!-- Bộ lọc tháng -->
+            <form method="get" class="d-flex align-items-center gap-2">
+                <input type="hidden" name="teamId" value="@Model.TeamId" />
+                <select name="month" class="form-select form-select-sm" style="min-width: 160px;" onchange="this.form.submit()">
+                    <option value="" selected="@(string.IsNullOrEmpty(Model.MonthFilter))">Tất cả các tháng</option>
+                    @foreach (var m in Model.AvailableMonths)
+                    {
+                        <option value="@m" selected="@(Model.MonthFilter == m)">Tháng @m[5..]/@m[..4]</option>
+                    }
+                </select>
+            </form>
+
+            @if (Model.IsManager)
+            {
+                <a asp-action="ExportCsv" asp-route-teamId="@Model.TeamId" asp-route-month="@Model.MonthFilter" class="btn btn-outline-success btn-sm">
+                    <i data-lucide="file-spreadsheet" class="me-1" aria-hidden="true"></i> Xuất CSV
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- 1 MÃ VIETQR GỘP CÔNG NỢ CÁ NHÂN -->
+    @if (personalDebt.TotalDebt > 0)
+    {
+        <div class="arena-card p-4 mb-4 border-start border-4 border-warning">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-8">
+                    <span class="eyebrow text-warning">CÔNG NỢ CÁ NHÂN CỦA BẠN</span>
+                    <h4 class="fw-bold mb-1">Tổng cần thanh toán: <span class="text-danger">@personalDebt.TotalDebt.ToString("N0")đ</span></h4>
+                    <div class="small text-muted d-flex flex-wrap gap-3 mb-2">
+                        @if (personalDebt.MatchSharesDebt > 0) { <span>Tiền sân / Tăng 2: <strong>@personalDebt.MatchSharesDebt.ToString("N0")đ</strong></span> }
+                        @if (personalDebt.SettlementDebt > 0) { <span>Quyết toán trận: <strong>@personalDebt.SettlementDebt.ToString("N0")đ</strong></span> }
+                        @if (personalDebt.AttendanceFinesDebt > 0) { <span>Phạt chuyên cần: <strong>@personalDebt.AttendanceFinesDebt.ToString("N0")đ</strong></span> }
+                    </div>
+                    <div class="small text-muted">
+                        @if (personalDebt.HasBankSetup)
+                        {
+                            <span>Quét <strong>1 mã VietQR gộp bên cạnh</strong> để thanh toán toàn bộ công nợ 1 lần (@personalDebt.BankCode · @personalDebt.AccountNumber · @personalDebt.AccountHolderName).</span>
+                        }
+                        else
+                        {
+                            <span>CLB chưa cấu hình STK ngân hàng để tạo VietQR tự động.</span>
+                        }
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(personalDebt.VietQrUrl))
+                {
+                    <div class="col-md-4 text-md-end text-center">
+                        <img src="@personalDebt.VietQrUrl" alt="VietQR gộp công nợ" class="img-fluid rounded border bg-white p-1" style="max-width: 170px;" />
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- 4 THẺ CHỈ SỐ TÀI CHÍNH TỔNG QUAN -->
+    <div class="row g-3 mb-4">
+        <!-- 1. Tổng chi phí các trận -->
+        <div class="col-6 col-lg-3">
+            <div class="arena-card p-3 h-100 border-start border-4 border-dark">
+                <span class="text-muted small fw-semibold text-uppercase d-block mb-1">
+                    Tổng chi phí trận
+                </span>
+                <div class="d-flex align-items-baseline gap-1">
+                    <span class="fs-3 fw-bold text-dark">@Model.TotalMatchExpenses.ToString("N0")</span>
+                    <small class="text-muted">đ</small>
+                </div>
+                <small class="text-muted d-block mt-1">@Model.TotalSettledMatches trận đã quyết toán</small>
+            </div>
+        </div>
+
+        <!-- 2. Tổng tiền cần thu từ cầu thủ -->
+        <div class="col-6 col-lg-3">
+            <div class="arena-card p-3 h-100 border-start border-4 border-primary">
+                <span class="text-muted small fw-semibold text-uppercase d-block mb-1">
+                    Tổng tiền phân bổ
+                </span>
+                <div class="d-flex align-items-baseline gap-1">
+                    <span class="fs-3 fw-bold text-primary">@Model.TotalMemberContributionsDue.ToString("N0")</span>
+                    <small class="text-muted">đ</small>
+                </div>
+                <small class="text-muted d-block mt-1">Số tiền thành viên cần đóng</small>
+            </div>
+        </div>
+
+        <!-- 3. Đã thu thực tế -->
+        <div class="col-6 col-lg-3">
+            <div class="arena-card p-3 h-100 border-start border-4 border-success">
+                <span class="text-muted small fw-semibold text-uppercase d-block mb-1">
+                    Đã thu thực tế
+                </span>
+                <div class="d-flex align-items-baseline gap-1">
+                    <span class="fs-3 fw-bold text-success">@Model.TotalCollected.ToString("N0")</span>
+                    <small class="text-muted">đ</small>
+                </div>
+                <small class="text-muted d-block mt-1">Đã vào quỹ đội</small>
+            </div>
+        </div>
+
+        <!-- 4. Còn tồn đọng chưa thu -->
+        <div class="col-6 col-lg-3">
+            <div class="arena-card p-3 h-100 border-start border-4 border-danger">
+                <span class="text-muted small fw-semibold text-uppercase d-block mb-1">
+                    <i data-lucide="alert-triangle" class="text-danger me-1" aria-hidden="true"></i>Còn thiếu / Tồn đọng
+                </span>
+                <div class="d-flex align-items-baseline gap-1">
+                    <span class="fs-3 fw-bold text-danger">@Model.TotalOutstanding.ToString("N0")</span>
+                    <small class="text-muted">đ</small>
+                </div>
+                <div class="d-flex align-items-center justify-content-between mt-1">
+                    <small class="text-muted">Tỉ lệ thu:</small>
+                    <span class="badge @(Model.CollectionRatePercentage >= 80 ? "bg-success" : (Model.CollectionRatePercentage >= 50 ? "bg-warning text-dark" : "bg-danger"))">
+                        @Model.CollectionRatePercentage.ToString("0.0")%
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TỔNG KẾT THEO THÁNG (CSS/SVG LIGHTWEIGHT BARS) -->
+    @if (Model.MonthlySummaries.Any())
+    {
+        <div class="arena-card p-4 mb-4">
+            <h5 class="fw-bold text-dark mb-3">
+                Biểu Đồ &amp; Xu Hướng Thu Chi Theo Tháng
+            </h5>
+
+            <div class="row g-3">
+                @foreach (var m in Model.MonthlySummaries)
+                {
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <div class="p-3 border rounded bg-white h-100 shadow-sm">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold text-dark">@m.MonthDisplay</span>
+                                <span class="badge bg-light text-muted border">@m.MatchesCount trận</span>
+                            </div>
+
+                            <div class="small d-flex justify-content-between mb-1">
+                                <span class="text-muted">Tổng chi phí:</span>
+                                <strong class="text-dark">@m.TotalExpenses.ToString("N0") đ</strong>
+                            </div>
+
+                            <div class="small d-flex justify-content-between mb-1">
+                                <span class="text-muted">Đã thu:</span>
+                                <strong class="text-success">@m.TotalCollected.ToString("N0") đ</strong>
+                            </div>
+
+                            <div class="small d-flex justify-content-between mb-2">
+                                <span class="text-muted">Còn thiếu:</span>
+                                <strong class="text-danger">@m.TotalOutstanding.ToString("N0") đ</strong>
+                            </div>
+
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-success" role="progressbar" style="width: @m.CollectionRate%;" aria-valuenow="@m.CollectionRate" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                            <div class="d-flex justify-content-between mt-1" style="font-size: 10px;">
+                                <span class="text-muted">Tiến độ thu</span>
+                                <span class="fw-bold text-success">@m.CollectionRate.ToString("0.0")%</span>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- TAB TÙY CHỌN: THEO TỪNG TRẬN ĐẤU & THEO CẦU THỦ -->
+    <ul class="nav nav-pills mb-3" id="pills-tab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-bold" id="pills-matches-tab" data-bs-toggle="pill" data-bs-target="#pills-matches" type="button" role="tab" aria-controls="pills-matches" aria-selected="true">
+                <i data-lucide="history" class="me-1" aria-hidden="true"></i> Lịch Sử Quyết Toán Trận (@Model.MatchHistory.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold" id="pills-members-tab" data-bs-toggle="pill" data-bs-target="#pills-members" type="button" role="tab" aria-controls="pills-members" aria-selected="false">
+                <i data-lucide="users" class="me-1" aria-hidden="true"></i> Tình Hình Nộp Quỹ Từng Cầu Thủ (@Model.MemberRecords.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold" id="pills-receipts-tab" data-bs-toggle="pill" data-bs-target="#pills-receipts" type="button" role="tab" aria-controls="pills-receipts" aria-selected="false">
+                <i data-lucide="file-image" class="me-1" aria-hidden="true"></i> Hóa Đơn &amp; Thu Chi Minh Bạch (@transparentExpenses.Count)
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="pills-tabContent">
+        <!-- 1. LỊCH SỬ QUYẾT TOÁN CÁC TRẬN ĐẤU -->
+        <div class="tab-pane fade show active" id="pills-matches" role="tabpanel" aria-labelledby="pills-matches-tab">
+            <div class="arena-card p-3">
+                @if (!Model.MatchHistory.Any())
+                {
+                    <div class="text-center py-5 text-muted">
+                        <i data-lucide="receipt" class="fs-1 d-block mb-2 text-muted" aria-hidden="true"></i>
+                        <span>Chưa có trận đấu nào được quyết toán trong kỳ báo cáo này.</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-light">
+                                <tr class="small text-muted text-uppercase">
+                                    <th class="ps-3">Ngày đấu</th>
+                                    <th>Đối thủ</th>
+                                    <th>Sân bóng</th>
+                                    <th class="text-end">Tổng chi</th>
+                                    <th class="text-center">Số người</th>
+                                    <th class="text-end">Mỗi người</th>
+                                    <th class="text-end">Đã thu</th>
+                                    <th class="text-end">Còn thiếu</th>
+                                    <th class="text-end pe-3">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var m in Model.MatchHistory)
+                                {
+                                    <tr>
+                                        <td class="ps-3 text-muted small">
+                                            @m.MatchDateTime.ToString("dd/MM/yyyy")
+                                        </td>
+                                        <td>
+                                            <strong class="text-dark">@m.OpponentName</strong>
+                                        </td>
+                                        <td class="small text-muted">
+                                            <i data-lucide="map-pin" class="me-1 text-danger" aria-hidden="true"></i>@m.PitchName
+                                        </td>
+                                        <td class="text-end fw-bold text-dark">
+                                            @m.TotalAmount.ToString("N0") đ
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-light text-dark border">@m.ParticipantCount</span>
+                                        </td>
+                                        <td class="text-end text-muted small">
+                                            @m.PerPersonShare.ToString("N0") đ
+                                        </td>
+                                        <td class="text-end fw-bold text-success">
+                                            @m.TotalPaid.ToString("N0") đ
+                                        </td>
+                                        <td class="text-end fw-bold @(m.RemainingBalance > 0 ? "text-danger" : "text-muted")">
+                                            @(m.RemainingBalance > 0 ? m.RemainingBalance.ToString("N0") + " đ" : "0 đ")
+                                        </td>
+                                        <td class="text-end pe-3">
+                                            <a asp-action="SettlementDetail" asp-route-matchId="@m.MatchId" asp-route-teamId="@Model.TeamId" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 11px;">
+                                                Chi tiết thu chi →
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- 2. TÌNH HÌNH NỘP QUỸ TỪNG CẦU THỦ -->
+        <div class="tab-pane fade" id="pills-members" role="tabpanel" aria-labelledby="pills-members-tab">
+            <div class="arena-card p-3">
+                @if (!Model.MemberRecords.Any())
+                {
+                    <div class="text-center py-5 text-muted">
+                        <i data-lucide="users" class="fs-1 d-block mb-2 text-muted" aria-hidden="true"></i>
+                        <span>Chưa có dữ liệu thành viên trong kỳ báo cáo này.</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-light">
+                                <tr class="small text-muted text-uppercase">
+                                    <th class="ps-3">Cầu thủ</th>
+                                    <th>Vị trí</th>
+                                    <th class="text-center">Số trận tham gia</th>
+                                    <th class="text-end">Tổng tiền phải nộp</th>
+                                    <th class="text-end">Đã đóng</th>
+                                    <th class="text-end">Còn thiếu</th>
+                                    <th class="text-center">Trận nợ</th>
+                                    <th class="text-center pe-3">Tình trạng</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var mem in Model.MemberRecords)
+                                {
+                                    <tr>
+                                        <td class="ps-3">
+                                            <span class="badge bg-secondary-subtle text-secondary border me-1">
+                                                @(mem.KitNumber.HasValue ? $"#{mem.KitNumber}" : "—")
+                                            </span>
+                                            <strong class="text-dark">@mem.FullName</strong>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-light text-dark border">@(mem.Position ?? "Cầu thủ")</span>
+                                        </td>
+                                        <td class="text-center fw-bold">
+                                            @mem.MatchesParticipated trận
+                                        </td>
+                                        <td class="text-end fw-bold text-dark">
+                                            @mem.TotalAmountDue.ToString("N0") đ
+                                        </td>
+                                        <td class="text-end fw-bold text-success">
+                                            @mem.TotalAmountPaid.ToString("N0") đ
+                                        </td>
+                                        <td class="text-end fw-bold @(mem.OutstandingBalance > 0 ? "text-danger" : "text-muted")">
+                                            @(mem.OutstandingBalance > 0 ? mem.OutstandingBalance.ToString("N0") + " đ" : "0 đ")
+                                        </td>
+                                        <td class="text-center">
+                                            @if (mem.UnpaidCount + mem.PartialCount > 0)
+                                            {
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                                    @(mem.UnpaidCount + mem.PartialCount) trận chưa xong
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                    Đủ
+                                                </span>
+                                            }
+                                        </td>
+                                        <td class="text-center pe-3">
+                                            @if (mem.OutstandingBalance == 0)
+                                            {
+                                                <span class="badge bg-success text-white">Hoàn tất</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger text-white">Còn nợ quỹ</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- 3. SỔ QUỸ MINH BẠCH ĐÍNH ẢNH HÓA ĐƠN -->
+        <div class="tab-pane fade" id="pills-receipts" role="tabpanel" aria-labelledby="pills-receipts-tab">
+            <div class="arena-card p-3">
+                @if (!transparentExpenses.Any())
+                {
+                    <div class="text-center py-5 text-muted">
+                        <i data-lucide="receipt" class="fs-1 d-block mb-2" aria-hidden="true"></i>
+                        <span>Chưa có khoản chia tiền sân / hóa đơn nào được ghi nhận.</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-light small text-muted text-uppercase">
+                                <tr>
+                                    <th class="ps-3">Trận đấu / Ngày</th>
+                                    <th class="text-end">Sân</th>
+                                    <th class="text-end">Nước / Trọng tài</th>
+                                    <th class="text-end">Tăng 2</th>
+                                    <th class="text-end">Tổng chi</th>
+                                    <th class="text-center pe-3">Ảnh hóa đơn</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var exp in transparentExpenses)
+                                {
+                                    <tr>
+                                        <td class="ps-3">
+                                            <a asp-controller="Matches" asp-action="Detail" asp-route-id="@exp.MatchId" class="fw-bold text-decoration-none">@exp.MatchTitle</a>
+                                            <div class="small text-muted">@exp.MatchDateTime.ToString("dd/MM/yyyy HH:mm")</div>
+                                        </td>
+                                        <td class="text-end">@exp.PitchFee.ToString("N0")đ</td>
+                                        <td class="text-end">@((exp.WaterFee + exp.RefereeFee).ToString("N0"))đ</td>
+                                        <td class="text-end">@exp.Tang2Fee.ToString("N0")đ</td>
+                                        <td class="text-end fw-bold">@exp.TotalDue.ToString("N0")đ</td>
+                                        <td class="text-center pe-3">
+                                            <div class="d-inline-flex align-items-center gap-2 flex-wrap justify-content-center" id="receipt-cell-@exp.MatchExpenseId">
+                                                @if (!string.IsNullOrEmpty(exp.ReceiptImageUrl))
+                                                {
+                                                    <a href="@exp.ReceiptImageUrl" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success">
+                                                        <i data-lucide="image" class="me-1" aria-hidden="true"></i> Xem hóa đơn
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <span class="small text-muted">Chưa đính ảnh</span>
+                                                }
+                                                @if (Model.IsManager)
+                                                {
+                                                    <form asp-action="UploadExpenseReceipt" method="post" enctype="multipart/form-data" class="d-inline js-upload-receipt-form">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="matchExpenseId" value="@exp.MatchExpenseId" />
+                                                        <label class="btn btn-sm btn-arena-outline mb-0" style="cursor:pointer;">
+                                                            <i data-lucide="upload" class="me-1" aria-hidden="true"></i> @(string.IsNullOrEmpty(exp.ReceiptImageUrl) ? "Đính ảnh" : "Đổi ảnh")
+                                                            <input type="file" name="receiptFile" accept="image/*" class="d-none" onchange="uploadReceiptAjax(this)" />
+                                                        </label>
+                                                    </form>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    async function uploadReceiptAjax(fileInput) {
+        const form = fileInput.closest('form');
+        if (!form || !fileInput.files || !fileInput.files.length) return;
+        const fd = new FormData(form);
+        const resp = await fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: fd
+        });
+        const json = await resp.json().catch(() => ({}));
+        if (resp.ok && json.success) {
+            const cell = form.closest('[id^="receipt-cell-"]');
+            if (cell && json.receiptUrl) {
+                let link = cell.querySelector('a');
+                if (!link) {
+                    const emptySpan = cell.querySelector('span.text-muted');
+                    if (emptySpan) emptySpan.remove();
+                    link = document.createElement('a');
+                    link.className = 'btn btn-sm btn-outline-success';
+                    link.target = '_blank';
+                    link.rel = 'noopener';
+                    cell.prepend(link);
+                }
+                link.href = json.receiptUrl;
+                link.textContent = 'Xem hóa đơn';
+            }
+            if (window.XballRealtime) window.XballRealtime.showToast('Hóa đơn minh bạch', json.message || 'Đã lưu ảnh hóa đơn!', { variant: 'success', delay: 3500 });
+        } else if (window.XballRealtime) {
+            window.XballRealtime.showToast('Lỗi tải ảnh', json.message || 'Không thể tải ảnh hóa đơn.', { variant: 'danger', delay: 4000 });
+        }
+    }
+</script>
+}
