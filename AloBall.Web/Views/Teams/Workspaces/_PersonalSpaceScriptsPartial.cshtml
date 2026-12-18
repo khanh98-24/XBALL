@@ -87,34 +87,54 @@
         }
     }
 
+    function escPollHtml(s) {
+        return String(s || '').replace(/[&<>"']/g, function (m) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+        });
+    }
+
     async function voteTeamPoll(pollId, optionId) {
-        const token = document.querySelector('#teamPollsSection input[name="__RequestVerificationToken"]')?.value || '';
+        const token = document.querySelector('#teamPollsSection input[name="__RequestVerificationToken"]')?.value
+            || document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
         const fd = new FormData();
         fd.append('pollId', pollId);
         fd.append('optionId', optionId);
         fd.append('__RequestVerificationToken', token);
         try {
-            const resp = await fetch('/Teams/VoteTeamPoll', {
+            const resp = await fetch('/Teams/VotePoll', {
                 method: 'POST',
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
                 body: fd
             });
             const json = await resp.json().catch(() => ({}));
             if (resp.ok && json.success) {
-                const container = document.getElementById('poll-options-' + pollId);
-                if (container && Array.isArray(json.options)) {
-                    container.innerHTML = json.options.map(o => `
-                        <button type="button" class="poll-option-btn ${o.id === json.myOptionId ? 'is-mine' : ''}" onclick="voteTeamPoll('${pollId}', '${o.id}')">
-                            <span class="poll-option-fill" style="width: ${o.percent}%;"></span>
+                const containers = document.querySelectorAll('[id="poll-options-' + pollId + '"]');
+                if (containers.length && Array.isArray(json.options)) {
+                    const html = json.options.map(function (o) {
+                        const isMine = o.isMine || o.id === json.myOptionId;
+                        const pct = typeof o.pct === 'number' ? o.pct : (o.percent || 0);
+                        return `
+                        <button type="button" class="poll-option-btn ${isMine ? 'is-mine' : ''}" onclick="voteTeamPoll('${pollId}', '${o.id}')">
+                            <span class="poll-option-fill" style="width: ${pct}%;"></span>
                             <span class="poll-option-content small">
-                                <span class="fw-semibold">${o.label}</span>
-                                <span class="text-muted fw-bold text-nowrap">${o.votes} (${o.percent}%)</span>
+                                <span class="fw-semibold">${escPollHtml(o.label)}</span>
+                                <span class="text-muted fw-bold text-nowrap">${o.votes} (${pct}%)</span>
                             </span>
-                        </button>`).join('');
+                        </button>`;
+                    }).join('');
+                    containers.forEach(function (c) { c.innerHTML = html; });
                 }
-                const totEl = document.getElementById('poll-total-' + pollId);
-                if (totEl) totEl.textContent = (json.totalVotes || 0) + ' lượt chọn';
+                document.querySelectorAll('[id="poll-total-' + pollId + '"]').forEach(function (totEl) {
+                    totEl.textContent = (json.totalVotes || 0) + ' lượt chọn';
+                });
+                if (window.XballRealtime) {
+                    window.XballRealtime.showToast('Đã bình chọn', json.message || 'Đã ghi nhận lựa chọn của bạn!', { variant: 'success', delay: 3000 });
+                }
+            } else {
+                alert(json.message || 'Chưa ghi nhận được bình chọn. Vui lòng thử lại.');
             }
-        } catch (_) { }
+        } catch (_) {
+            alert('Mất kết nối — chưa ghi nhận được bình chọn. Vui lòng thử lại.');
+        }
     }
 </script>

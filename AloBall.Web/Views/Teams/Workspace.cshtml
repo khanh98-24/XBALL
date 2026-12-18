@@ -871,10 +871,10 @@ else
             });
             const json = await resp.json().catch(() => ({}));
             if (resp.ok && json.success) {
-                const optContainer = document.getElementById(`poll-options-${pollId}`);
-                const totalEl = document.getElementById(`poll-total-${pollId}`);
-                if (optContainer && Array.isArray(json.options)) {
-                    optContainer.innerHTML = json.options.map(o => `
+                const optContainers = document.querySelectorAll(`[id="poll-options-${pollId}"]`);
+                const totalEls = document.querySelectorAll(`[id="poll-total-${pollId}"]`);
+                if (optContainers.length && Array.isArray(json.options)) {
+                    const html = json.options.map(o => `
                         <button type="button" class="poll-option-btn ${o.isMine ? 'is-mine' : ''}" onclick="voteTeamPoll('${pollId}', '${o.id}')">
                             <span class="poll-option-fill" style="width: ${o.pct}%;"></span>
                             <span class="poll-option-content small">
@@ -882,9 +882,12 @@ else
                                 <span class="text-muted fw-bold text-nowrap">${o.votes} (${o.pct}%)</span>
                             </span>
                         </button>`).join('');
+                    optContainers.forEach(el => { el.innerHTML = html; });
                 }
-                if (totalEl) totalEl.textContent = `${json.totalVotes} lượt chọn`;
+                totalEls.forEach(el => { el.textContent = `${json.totalVotes} lượt chọn`; });
                 if (window.XballRealtime) window.XballRealtime.showToast('Đã bình chọn', json.message || 'Đã lưu lựa chọn!', { variant: 'success', delay: 3000 });
+            } else {
+                alert(json.message || 'Chưa ghi nhận được bình chọn. Vui lòng thử lại.');
             }
         }
 
