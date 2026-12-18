@@ -225,6 +225,112 @@ public class FinanceController : Controller
         return RedirectToAction(nameof(SettlementDetail), new { matchId = matchId, teamId = teamId });
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RecordPaymentsBulk(
+        Guid matchId,
+        Guid teamId,
+        List<Guid>? allocationIds,
+        PaymentMethod paymentMethod = PaymentMethod.BankTransfer,
+        string? note = null)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        if (!await _auth.HasFinanceAccessAsync(teamId, user.Id))
+            return Forbid();
+
+        var ids = (allocationIds ?? new List<Guid>()).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            TempData["Error"] = "Chưa có thành viên nào được chọn để xác nhận thu tiền.";
+            return RedirectToAction(nameof(SettlementDetail), new { matchId, teamId });
+        }
+
+        var allocations = await _db.MatchSettlementMemberAllocations
+            .AsNoTracking()
+            .Where(a => ids.Contains(a.Id)
+                        && a.Settlement.MatchId == matchId
+                        && a.Settlement.TeamId == teamId)
+            .Select(a => new { a.Id, Remaining = a.AdjustedAmount - a.AmountPaid })
+            .ToListAsync();
+
+        int succeeded = 0;
+        int failed = 0;
+        decimal totalCollected = 0m;
+        var cleanNote = string.IsNullOrWhiteSpace(note) ? "Xác nhận thu tiền hàng loạt" : note.Trim();
+
+        foreach (var item in allocations.Where(x => x.Remaining > 0))
+        {
+            var res = await _finance.RecordPaymentAsync(new RecordPaymentInput
+            {
+                AllocationId = item.Id,
+                Amount = item.Remaining,
+                PaymentMethod = paymentMethod,
+                Note = cleanNote
+            }, user.Id);
+
+            if (res.Success)
+            {
+                succeeded++;
+                totalCollected += item.Remaining;
+            }
+            else
+            {
+                failed++;
+            }
+        }
+
+        if (succeeded > 0 && failed == 0)
+            TempData["Success"] = $"Đã xác nhận thu đủ tiền cho {succeeded} thành viên (Tổng: {totalCollected:N0} đ).";
+        else if (succeeded > 0)
+            TempData["Error"] = $"Đã ghi nhận {succeeded} thành viên ({totalCollected:N0} đ), nhưng có {failed} thành viên chưa lưu được. Vui lòng kiểm tra lại danh sách và thử lại.";
+        else
+            TempData["Error"] = "Chưa ghi nhận được khoản thu nào (các thành viên có thể đã nộp đủ trước đó).";
+
+        return RedirectToAction(nameof(SettlementDetail), new { matchId, teamId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendAllPaymentReminders(Guid matchId, Guid teamId)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        if (!await _auth.HasFinanceAccessAsync(teamId, user.Id))
+            return Forbid();
+
+        var unpaidIds = await _db.MatchSettlementMemberAllocations
+            .AsNoTracking()
+            .Where(a => a.Settlement.MatchId == matchId
+                        && a.Settlement.TeamId == teamId
+                        && a.PaymentStatus != PaymentStatus.Paid
+                        && (a.AdjustedAmount - a.AmountPaid) > 0)
+            .Select(a => a.Id)
+            .ToListAsync();
+
+        if (unpaidIds.Count == 0)
+        {
+            TempData["Success"] = "Tất cả thành viên đã hoàn tất đóng tiền cho trận này.";
+            return RedirectToAction(nameof(SettlementDetail), new { matchId, teamId });
+        }
+
+        int sent = 0;
+        foreach (var allocId in unpaidIds)
+        {
+            var res = await _finance.SendPaymentReminderAsync(allocId, teamId, user.Id);
+            if (res.Success) sent++;
+        }
+
+        if (sent > 0)
+            TempData["Success"] = $"Đã gửi thông báo nhắc đóng tiền tới {sent}/{unpaidIds.Count} thành viên chưa nộp.";
+        else
+            TempData["Error"] = "Chưa gửi được thông báo nhắc nợ nào (có thể các thành viên chưa liên kết tài khoản).";
+
+        return RedirectToAction(nameof(SettlementDetail), new { matchId, teamId });
+    }
+
     // =========================================================================
     // 4. TEAM FINANCE REPORT & CSV EXPORT
     // =========================================================================

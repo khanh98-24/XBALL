@@ -229,9 +229,15 @@ using (var scope = app.Services.CreateScope())
 
         if (allowDemoSeed && !app.Environment.IsEnvironment("Testing") &&
             (!await db.Teams.AnyAsync() ||
-             (await db.Teams.AnyAsync(t => t.Slug == "klb-fc") && (!await db.PlayerLoanListings.AnyAsync() || !await db.PitchFlashDeals.AnyAsync()))))
+             (await db.Teams.AnyAsync(t => t.Slug == "klb-fc") &&
+              (!await db.PlayerLoanListings.AnyAsync() ||
+               !await db.PitchFlashDeals.AnyAsync() ||
+               !await db.Users.AnyAsync(u => u.Email == "treasurer@klbfc.vn") ||
+               !await db.Users.AnyAsync(u => u.Email == "statistician@klbfc.vn") ||
+               !await db.Users.AnyAsync(u => u.Email == "player.free@xball.vn") ||
+               !await db.Users.AnyAsync(u => u.Email == "admin@xball.vn")))))
         {
-            logger?.LogInformation("CSDL chưa có dữ liệu đội bóng. Đang khởi tạo dữ liệu chuẩn Xball...");
+            logger?.LogInformation("Đang đồng bộ dữ liệu & tài khoản mẫu chuẩn Xball...");
             await DbInitializer.SeedDemoDataAsync(app.Services, db);
         }
         // Đảm bảo đúng 3 vai trò tài khoản (Admin, TeamLeader, Player) tồn tại và đồng bộ dữ liệu cũ

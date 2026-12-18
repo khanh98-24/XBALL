@@ -82,49 +82,55 @@
                     </span>
                     @if (isManager)
                     {
-                        <button id="btnSaveHeader" class="btn btn-arena-primary btn-sm mt-2 w-100 shadow-sm" onclick="saveAllChanges()">
-                            <i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu điểm danh
+                        <div id="autoSaveBadge" class="small text-success fw-semibold mt-2 d-inline-flex align-items-center gap-1">
+                            <i data-lucide="cloud-check" aria-hidden="true"></i> <span>Tự động lưu · Đã đồng bộ</span>
+                        </div>
+                        <button id="btnSaveHeader" class="btn btn-warning btn-sm mt-2 w-100 shadow-sm d-none" onclick="saveAllChanges()">
+                            <i data-lucide="save" class="me-1" aria-hidden="true"></i> Lưu lại thay đổi chưa đồng bộ
                         </button>
-                        @if (Model.Status == AloBall.Web.Data.Entities.SessionStatus.Draft)
-                        {
-                            <form asp-action="FinalizeSession" method="post" class="mt-1" onsubmit="return confirm('Chốt sổ điểm danh và ghi nhận +2 AB cho cầu thủ có mặt?');">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="id" value="@Model.Id" />
-                                <button type="submit" class="btn btn-success btn-sm w-100">
-                                    <i data-lucide="check-check" class="me-1" aria-hidden="true"></i> Chốt sổ (+AB)
+                        <div class="d-grid gap-1 mt-2">
+                            @if (!isCancelled && !isFinalized)
+                            {
+                                <button type="button"
+                                        id="btnMarkAllAttendingPresent"
+                                        class="btn btn-arena-primary btn-sm w-100 fw-semibold"
+                                        onclick="markAllAttendingAsPresent()"
+                                        title="1 chạm đánh dấu Có mặt cho tất cả cầu thủ đã báo Đi được">
+                                    <i data-lucide="user-check" class="me-1" aria-hidden="true"></i>
+                                    Tất cả đi được → Có mặt
                                 </button>
-                            </form>
-                        }
-
-                        <!-- Nút Chuyển sang Chia đội / Trận đấu nội bộ -->
-                        <form asp-action="CreateMatchForSession" method="post" class="mt-1">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="sessionId" value="@Model.Id" />
-                            <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold shadow-sm">
-                                <i data-lucide="git-fork" class="me-1" aria-hidden="true"></i> @(Model.MatchId.HasValue ? "Vào trận & Chia đội" : "Tạo trận & Chia đội")
-                            </button>
-                        </form>
-
-                        <!-- Nút Thúc giục bình chọn ra sân (Gửi thông báo nhỏ tới tài khoản chưa bình chọn) -->
-                        @if (!isCancelled && !isFinalized)
-                        {
-                            <button type="button"
-                                    id="btnMarkAllAttendingPresent"
-                                    class="btn btn-outline-success btn-sm w-100 mt-1 fw-semibold"
-                                    onclick="markAllAttendingAsPresent()"
-                                    title="1 chạm đánh dấu Có mặt cho tất cả cầu thủ đã báo Đi được">
-                                <i data-lucide="user-check" class="me-1" aria-hidden="true"></i>
-                                Tất cả đi được → Có mặt
-                            </button>
-                            <button type="button"
-                                    id="btnNudgeUnvoted"
-                                    class="btn btn-arena-outline btn-sm w-100 mt-1 fw-semibold"
-                                    onclick="nudgeUnvotedPlayers()"
-                                    @(unvotedCount == 0 ? "disabled" : "")>
-                                <i data-lucide="bell-ring" class="me-1" aria-hidden="true"></i>
-                                Thúc giục bình chọn (<span id="count-unvoted">@unvotedCount</span>)
-                            </button>
-                        }
+                            }
+                            <div class="d-flex gap-1">
+                                @if (Model.Status == AloBall.Web.Data.Entities.SessionStatus.Draft)
+                                {
+                                    <form asp-action="FinalizeSession" method="post" class="flex-fill" onsubmit="return confirm('Chốt sổ điểm danh và ghi nhận +2 AB cho cầu thủ có mặt? Thao tác này sẽ khóa bảng điểm danh.');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@Model.Id" />
+                                        <button type="submit" class="btn btn-success btn-sm w-100">
+                                            <i data-lucide="check-check" class="me-1" aria-hidden="true"></i> Chốt sổ (+AB)
+                                        </button>
+                                    </form>
+                                }
+                                <form asp-action="CreateMatchForSession" method="post" class="flex-fill">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="sessionId" value="@Model.Id" />
+                                    <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold">
+                                        <i data-lucide="git-fork" class="me-1" aria-hidden="true"></i> @(Model.MatchId.HasValue ? "Vào trận" : "Chia đội")
+                                    </button>
+                                </form>
+                            </div>
+                            @if (!isCancelled && !isFinalized)
+                            {
+                                <button type="button"
+                                        id="btnNudgeUnvoted"
+                                        class="btn btn-arena-outline btn-sm w-100 fw-semibold"
+                                        onclick="nudgeUnvotedPlayers()"
+                                        @(unvotedCount == 0 ? "disabled" : "")>
+                                    <i data-lucide="bell-ring" class="me-1" aria-hidden="true"></i>
+                                    Thúc giục bình chọn (<span id="count-unvoted">@unvotedCount</span>)
+                                </button>
+                            }
+                        </div>
 
                         <!-- 1-Tap SOS Gọi ngoại binh khi thiếu quân (AB-06) -->
                         var sosTimeSlot = $"{Model.SessionDateTime:HH:mm} - {Model.SessionDateTime.AddMinutes(90):HH:mm}";
@@ -528,9 +534,11 @@
                     const alertEl = document.getElementById('unsavedAlert');
                     if (alertEl) alertEl.classList.add('d-none');
                     const btn = document.getElementById('btnSaveHeader');
-                    if (btn) {
-                        btn.classList.remove('btn-warning');
-                        btn.classList.add('btn-arena-primary');
+                    if (btn) btn.classList.add('d-none');
+                    const badge = document.getElementById('autoSaveBadge');
+                    if (badge) {
+                        badge.className = 'small text-success fw-semibold mt-2 d-inline-flex align-items-center gap-1';
+                        badge.innerHTML = '<i data-lucide="cloud-check" aria-hidden="true"></i> <span>Tự động lưu · Đã đồng bộ</span>';
                     }
                     setSaveButtonsState(false);
                 }
@@ -539,9 +547,23 @@
                     document.getElementById('count-absent').textContent = result.absentCount;
                     document.getElementById('count-checked').textContent = `${result.checkedCount} / ${result.totalCount}`;
                 }
+            } else {
+                const btn = document.getElementById('btnSaveHeader');
+                if (btn) btn.classList.remove('d-none');
+                const badge = document.getElementById('autoSaveBadge');
+                if (badge) {
+                    badge.className = 'small text-danger fw-semibold mt-2 d-inline-flex align-items-center gap-1';
+                    badge.innerHTML = '<span>Chưa lưu được — bấm nút vàng để thử lại</span>';
+                }
             }
         } catch (_) {
-            // Giữ trong pendingChanges để người dùng bấm Lưu lại nếu mất mạng tạm thời
+            const btn = document.getElementById('btnSaveHeader');
+            if (btn) btn.classList.remove('d-none');
+            const badge = document.getElementById('autoSaveBadge');
+            if (badge) {
+                badge.className = 'small text-danger fw-semibold mt-2 d-inline-flex align-items-center gap-1';
+                badge.innerHTML = '<span>Mất kết nối — chưa lưu, bấm nút vàng để thử lại</span>';
+            }
         }
     }
 

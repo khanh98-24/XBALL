@@ -140,6 +140,27 @@
                 </p>
             </div>
 
+            @{
+                var unpaidCount = Model.Allocations.Count(x => x.RemainingBalance > 0);
+            }
+            @if (Model.IsManager && unpaidCount > 0)
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" id="btnOpenBulkPayReview" class="btn btn-success btn-sm fw-bold shadow-sm d-none" onclick="openBulkPayReviewModal()">
+                        <i data-lucide="check-check" class="me-1" aria-hidden="true"></i>
+                        Xác nhận đã thu (<span id="bulkSelectedCount">0</span> người · <span id="bulkSelectedTotal">0 đ</span>)
+                    </button>
+                    <form asp-action="SendAllPaymentReminders" method="post" class="d-inline" onsubmit="return confirm('Gửi thông báo nhắc đóng tiền tới toàn bộ @unpaidCount thành viên chưa nộp đủ?');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="matchId" value="@Model.MatchId" />
+                        <input type="hidden" name="teamId" value="@Model.TeamId" />
+                        <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
+                            <i data-lucide="bell-ring" class="me-1" aria-hidden="true"></i> Nhắc tất cả chưa nộp (@unpaidCount)
+                        </button>
+                    </form>
+                </div>
+            }
+
             <!-- Bộ lọc trạng thái nộp tiền -->
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-outline-secondary btn-sm active filter-btn" onclick="filterPaymentStatus('all', this)">Tất cả</button>
@@ -153,7 +174,13 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="bg-light">
                     <tr class="small text-muted text-uppercase">
-                        <th class="ps-3">Cầu thủ</th>
+                        @if (Model.IsManager)
+                        {
+                            <th class="ps-3" style="width: 36px;">
+                                <input type="checkbox" id="chkSelectAllUnpaid" class="form-check-input" title="Chọn tất cả thành viên chưa nộp đủ" onchange="toggleAllBulkChecks(this.checked)" />
+                            </th>
+                        }
+                        <th class="@(Model.IsManager ? "" : "ps-3")">Cầu thủ</th>
                         <th class="text-end">Cần nộp</th>
                         <th class="text-end">Đã đóng</th>
                         <th class="text-end">Còn thiếu</th>
@@ -169,7 +196,16 @@
                     {
                         string statusFilter = a.PaymentStatus == AloBall.Web.Data.Entities.PaymentStatus.Paid ? "paid" : (a.PaymentStatus == AloBall.Web.Data.Entities.PaymentStatus.PartiallyPaid ? "partial" : "unpaid");
                         <tr class="allocation-row @(a.IsSelf ? "table-success-subtle border-start border-4 border-success" : "")" data-status="@statusFilter">
-                            <td class="ps-3">
+                            @if (Model.IsManager)
+                            {
+                                <td class="ps-3">
+                                    @if (a.RemainingBalance > 0)
+                                    {
+                                        <input type="checkbox" class="form-check-input js-bulk-pay-chk" value="@a.AllocationId" data-name="@a.FullName" data-amount="@a.RemainingBalance" onchange="refreshBulkPayBar()" />
+                                    }
+                                </td>
+                            }
+                            <td class="@(Model.IsManager ? "" : "ps-3")">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="badge bg-secondary-subtle text-secondary border">
                                         @(a.KitNumber.HasValue ? $"#{a.KitNumber}" : "—")
@@ -501,5 +537,94 @@
             alert("Lý do đảo khoản thu bắt buộc tối thiểu 5 ký tự.");
         }
     }
+
+    function toggleAllBulkChecks(checked) {
+        document.querySelectorAll('.js-bulk-pay-chk').forEach(chk => {
+            const row = chk.closest('tr');
+            if (row && row.style.display === 'none') return;
+            chk.checked = checked;
+        });
+        refreshBulkPayBar();
+    }
+
+    function refreshBulkPayBar() {
+        const checked = Array.from(document.querySelectorAll('.js-bulk-pay-chk:checked'));
+        const btn = document.getElementById('btnOpenBulkPayReview');
+        if (!btn) return;
+        const total = checked.reduce((sum, el) => sum + (parseFloat(el.dataset.amount) || 0), 0);
+        document.getElementById('bulkSelectedCount').textContent = checked.length;
+        document.getElementById('bulkSelectedTotal').textContent = total.toLocaleString('vi-VN') + ' đ';
+        btn.classList.toggle('d-none', checked.length === 0);
+    }
+
+    function openBulkPayReviewModal() {
+        const checked = Array.from(document.querySelectorAll('.js-bulk-pay-chk:checked'));
+        if (checked.length === 0) return;
+        const listEl = document.getElementById('bulkPayReviewList');
+        const inputsEl = document.getElementById('bulkPayHiddenInputs');
+        listEl.innerHTML = '';
+        inputsEl.innerHTML = '';
+        let total = 0;
+        checked.forEach(el => {
+            const amt = parseFloat(el.dataset.amount) || 0;
+            total += amt;
+            const li = document.createElement('li');
+            li.className = 'list-group-item d-flex justify-content-between align-items-center py-1.5 small';
+            li.innerHTML = `<span class="fw-semibold">${el.dataset.name}</span><strong class="text-success">${amt.toLocaleString('vi-VN')} đ</strong>`;
+            listEl.appendChild(li);
+
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'allocationIds';
+            inp.value = el.value;
+            inputsEl.appendChild(inp);
+        });
+        document.getElementById('bulkPayReviewTotal').textContent = total.toLocaleString('vi-VN') + ' đ';
+        document.getElementById('bulkPayReviewCount').textContent = checked.length;
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkPayReviewModal')).show();
+    }
 </script>
+
+<!-- Modal Xem Lại & Xác Nhận Thu Tiền Hàng Loạt (Bắt buộc xem lại tên + số tiền + tổng tiền) -->
+<div class="modal fade" id="bulkPayReviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white py-2">
+                <h6 class="modal-title fw-bold mb-0">Xem lại danh sách xác nhận thu tiền (<span id="bulkPayReviewCount">0</span> người)</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="RecordPaymentsBulk" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="matchId" value="@Model.MatchId" />
+                <input type="hidden" name="teamId" value="@Model.TeamId" />
+                <div id="bulkPayHiddenInputs"></div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-2">Vui lòng kiểm tra kỹ danh sách thành viên và số tiền trước khi xác nhận ghi sổ:</p>
+                    <ul id="bulkPayReviewList" class="list-group mb-3" style="max-height: 220px; overflow-y: auto;"></ul>
+                    <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light border mb-3">
+                        <span class="small fw-semibold">Tổng tiền ghi nhận thu đủ:</span>
+                        <strong id="bulkPayReviewTotal" class="text-success fs-6">0 đ</strong>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Hình thức thanh toán</label>
+                            <select name="paymentMethod" class="form-select form-select-sm">
+                                <option value="1" selected>Chuyển khoản / VietQR</option>
+                                <option value="0">Tiền mặt tại sân</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Ghi chú (tùy chọn)</label>
+                            <input type="text" name="note" class="form-control form-control-sm" placeholder="VD: Đã nhận CK VietQR" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Quay lại</button>
+                    <button type="submit" class="btn btn-success btn-sm fw-bold px-3">Xác nhận đã thu tiền</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 }

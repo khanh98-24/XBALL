@@ -14,22 +14,37 @@
     <div><span class="eyebrow">ĐỘI HÌNH · @team?.Name</span><h1>Những người cùng màu áo.</h1><p>@Model.Count() cầu thủ · Hồ sơ, số áo và thông tin đặt áo của đội.</p></div>
     @if (isManager)
     {
-        <div class="d-flex flex-wrap gap-2">
-            <button class="btn btn-success btn-sm shadow-sm fw-bold d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#teamInviteCodeModal" style="min-height: 38px;">
-                <i data-lucide="key" class="me-1" aria-hidden="true"></i> Mã mời vào đội
-            </button>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (!string.IsNullOrWhiteSpace(team?.JoinInviteCode) && team.IsInviteCodeEnabled)
+            {
+                <div class="btn-group btn-group-sm shadow-sm">
+                    <button type="button" class="btn btn-success fw-bold d-inline-flex align-items-center" style="min-height: 38px;" onclick="copyTeamInviteField('@team.JoinInviteCode', 'code')" title="1 chạm copy mã mời @team.JoinInviteCode gửi cho cầu thủ">
+                        <i data-lucide="copy" class="me-1" aria-hidden="true"></i> Copy mã mời (@team.JoinInviteCode)
+                    </button>
+                    <button type="button" class="btn btn-success border-start border-white border-opacity-25 px-2" style="min-height: 38px;" data-bs-toggle="modal" data-bs-target="#teamInviteCodeModal" title="Quản lý, đổi hoặc tắt mã mời">
+                        <i data-lucide="settings-2" aria-hidden="true"></i>
+                    </button>
+                </div>
+            }
+            else
+            {
+                <button class="btn btn-success btn-sm shadow-sm fw-bold d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#teamInviteCodeModal" style="min-height: 38px;">
+                    <i data-lucide="key" class="me-1" aria-hidden="true"></i> Mã mời vào đội
+                </button>
+            }
             <button class="btn btn-primary btn-sm shadow-sm fw-bold d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#bulkAddModal" style="min-height: 38px;">
                 <i data-lucide="zap" class="me-1 text-warning" aria-hidden="true"></i> Thêm nhanh (30s)
             </button>
-            <button class="btn btn-arena-outline btn-sm" data-bs-toggle="modal" data-bs-target="#importExcelModal">
-                <i data-lucide="file-up" class="me-1" aria-hidden="true"></i> Nhập từ Excel
-            </button>
-            <a asp-controller="Sheets" asp-action="ExportPlayers" asp-route-teamId="@team?.Id" class="btn btn-arena-outline btn-sm">
-                <i data-lucide="file-down" class="me-1" aria-hidden="true"></i> Xuất Excel
-            </a>
-            <a asp-action="PlayerEditor" asp-route-teamId="@team?.Id" class="btn btn-arena-outline btn-sm">
-                <i data-lucide="user-plus" class="me-1" aria-hidden="true"></i> Thêm cầu thủ
-            </a>
+            <div class="dropdown">
+                <button class="btn btn-arena-outline btn-sm dropdown-toggle d-inline-flex align-items-center" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="min-height: 38px;">
+                    <i data-lucide="sliders-horizontal" class="me-1" aria-hidden="true"></i> Khác (Excel / Chi tiết)
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li><a class="dropdown-item small" asp-action="PlayerEditor" asp-route-teamId="@team?.Id"><i data-lucide="user-plus" class="me-2 text-primary" aria-hidden="true"></i>Thêm cầu thủ chi tiết</a></li>
+                    <li><button class="dropdown-item small" type="button" data-bs-toggle="modal" data-bs-target="#importExcelModal"><i data-lucide="file-up" class="me-2 text-success" aria-hidden="true"></i>Nhập từ Excel</button></li>
+                    <li><a class="dropdown-item small" asp-controller="Sheets" asp-action="ExportPlayers" asp-route-teamId="@team?.Id"><i data-lucide="file-down" class="me-2 text-info" aria-hidden="true"></i>Xuất danh sách Excel</a></li>
+                </ul>
+            </div>
         </div>
     }
     else
@@ -185,17 +200,14 @@
                                     <button type="button" class="btn btn-warning btn-sm fw-bold px-2 py-1 shadow-sm text-dark d-inline-flex align-items-center gap-1" onclick="openPlayerCardModal('@p.Id')" title="Xem Miniface">
                                         <i data-lucide="id-card" aria-hidden="true"></i> <span class="d-none d-sm-inline">Miniface</span>
                                     </button>
-                                    <a href="/cau-thu/@p.Id" class="btn btn-arena-outline btn-sm py-1 px-2" title="Xem hồ sơ cá nhân">
-                                        <i data-lucide="eye" aria-hidden="true"></i>
-                                    </a>
-                                    @if(isManager) {
+                                    @if (isManager)
+                                    {
                                         <button type="button" class="btn btn-outline-info btn-sm fw-bold px-2 py-1 text-nowrap d-inline-flex align-items-center gap-1 fc27-btn-assign-ps" onclick="openPlayStyleModal('@p.Id', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(p.FullName))', '@(p.PlayStyles ?? "")')" title="Gán kỹ năng Xball PlayStyles">
                                             <i data-lucide="gem" aria-hidden="true"></i> <span class="d-none d-md-inline">Kỹ năng</span>
                                         </button>
                                         @if (!string.IsNullOrEmpty(p.LinkedUserId))
                                         {
                                             var curRole = memberRoles.TryGetValue(p.LinkedUserId, out var r) ? r : AloBall.Web.Data.Entities.TeamRole.Member;
-                                            <a asp-action="Messages" asp-route-teamId="@team?.Id" asp-route-contactUserId="@p.LinkedUserId" class="btn btn-arena-outline btn-sm py-1 px-2" title="Nhắn tin cho cầu thủ"><i data-lucide="message-circle" aria-hidden="true"></i></a>
                                             @if (curRole == AloBall.Web.Data.Entities.TeamRole.Owner)
                                             {
                                                 <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 text-nowrap">Chủ đội</span>
@@ -206,7 +218,7 @@
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="teamId" value="@team?.Id" />
                                                     <input type="hidden" name="playerId" value="@p.Id" />
-                                                    <select name="role" class="form-select form-select-sm py-1 px-2" style="min-width: 112px; font-size: 0.78rem; font-weight: 600;" title="Phân công chức vụ trong đội (1 chạm)" onchange="this.form.submit()">
+                                                    <select name="role" class="form-select form-select-sm py-1 px-2" style="min-width: 112px; font-size: 0.78rem; font-weight: 600;" title="Phân công chức vụ trong đội (có bước xác nhận quyền)" data-prev-role="@((int)curRole)" onchange="confirmTeamRoleChange(this, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(p.FullName))')">
                                                         <option value="0" selected="@(curRole == AloBall.Web.Data.Entities.TeamRole.Member)">Thành viên</option>
                                                         <option value="3" selected="@(curRole == AloBall.Web.Data.Entities.TeamRole.Treasurer)">Thủ quỹ</option>
                                                         <option value="4" selected="@(curRole == AloBall.Web.Data.Entities.TeamRole.Statistician)">Thống kê</option>
@@ -215,7 +227,25 @@
                                                 </form>
                                             }
                                         }
-                                        <a asp-action="PlayerEditor" asp-route-teamId="@team?.Id" asp-route-id="@p.Id" class="btn btn-arena-outline btn-sm py-1 px-2 text-nowrap" title="Chỉnh sửa thông tin">Sửa</a>
+                                        <div class="dropdown">
+                                            <button class="btn btn-arena-outline btn-sm py-1 px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Thao tác khác">
+                                                <i data-lucide="more-vertical" aria-hidden="true"></i>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                                <li><a class="dropdown-item small" href="/cau-thu/@p.Id"><i data-lucide="eye" class="me-2 text-muted" aria-hidden="true"></i>Xem hồ sơ cá nhân</a></li>
+                                                @if (!string.IsNullOrEmpty(p.LinkedUserId))
+                                                {
+                                                    <li><a class="dropdown-item small" asp-action="Messages" asp-route-teamId="@team?.Id" asp-route-contactUserId="@p.LinkedUserId"><i data-lucide="message-circle" class="me-2 text-primary" aria-hidden="true"></i>Nhắn tin trực tiếp</a></li>
+                                                }
+                                                <li><a class="dropdown-item small" asp-action="PlayerEditor" asp-route-teamId="@team?.Id" asp-route-id="@p.Id"><i data-lucide="pencil" class="me-2 text-warning" aria-hidden="true"></i>Sửa thông tin cầu thủ</a></li>
+                                            </ul>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <a href="/cau-thu/@p.Id" class="btn btn-arena-outline btn-sm py-1 px-2" title="Xem hồ sơ cá nhân">
+                                            <i data-lucide="eye" aria-hidden="true"></i>
+                                        </a>
                                     }
                                 </div>
                             </td>
@@ -310,7 +340,7 @@
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="teamId" value="@team?.Id" />
                                     <input type="hidden" name="playerId" value="@p.Id" />
-                                    <select name="role" class="form-select form-select-sm py-1 px-2" style="min-width: 105px; font-size: 11px; font-weight: 600;" title="Phân công chức vụ trong đội" onchange="this.form.submit()">
+                                    <select name="role" class="form-select form-select-sm py-1 px-2" style="min-width: 105px; font-size: 11px; font-weight: 600;" title="Phân công chức vụ trong đội (có bước xác nhận quyền)" data-prev-role="@((int)curRoleCard)" onchange="confirmTeamRoleChange(this, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(p.FullName))')">
                                         <option value="0" selected="@(curRoleCard == AloBall.Web.Data.Entities.TeamRole.Member)">Thành viên</option>
                                         <option value="3" selected="@(curRoleCard == AloBall.Web.Data.Entities.TeamRole.Treasurer)">Thủ quỹ</option>
                                         <option value="4" selected="@(curRoleCard == AloBall.Web.Data.Entities.TeamRole.Statistician)">Thống kê</option>
@@ -741,6 +771,34 @@
     function getTeamInviteCsrf() {
         return document.querySelector('#teamInviteCodeModal input[name="__RequestVerificationToken"]')?.value
             || document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+    }
+    function copyTeamInviteField(val, type) {
+        if (!val) return;
+        const p = typeof window.aloballCopyText === 'function' ? window.aloballCopyText(val) : navigator.clipboard.writeText(val);
+        p.then(() => {
+            const msg = type === 'link'
+                ? 'Đã copy link mời vào đội! Dán vào nhóm Zalo để cầu thủ bấm gia nhập.'
+                : 'Đã copy mã mời ' + val + '! Gửi cho cầu thủ dán vào mục "Vào đội bằng mã mời".';
+            if (typeof window.aloballToast === 'function') window.aloballToast(msg, 'success');
+            else alert(msg);
+        });
+    }
+    function confirmTeamRoleChange(selectEl, playerName) {
+        const roleLabels = {
+            '0': 'Thành viên (chỉ xem & báo quân cá nhân)',
+            '3': 'Thủ quỹ (quản lý quỹ đội, chia tiền VietQR, thu tiền & nhắc nợ)',
+            '4': 'Thống kê (tạo lịch sinh hoạt, chốt điểm danh, xác nhận tỉ số & ghi bàn)',
+            '1': 'Lãnh đội (toàn quyền quản trị CLB, cầu thủ & phân quyền)'
+        };
+        const prev = selectEl.getAttribute('data-prev-role') ?? '0';
+        const next = selectEl.value;
+        if (prev === next) return;
+        const ok = confirm(`Xác nhận thay đổi phân quyền cho ${playerName}?\n\n• Quyền hiện tại: ${roleLabels[prev] || prev}\n• Quyền mới: ${roleLabels[next] || next}`);
+        if (ok) {
+            selectEl.form.submit();
+        } else {
+            selectEl.value = prev;
+        }
     }
     function copyTeamInviteValue(type) {
         const el = document.getElementById(type === 'link' ? 'teamInviteLinkInput' : 'teamInviteCodeDisplay');

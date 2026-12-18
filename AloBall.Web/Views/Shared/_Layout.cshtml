@@ -147,15 +147,15 @@
             </div>
         </nav>
 
-        <div class="sidebar-label sidebar-label--sub">TRUY CẬP NHANH</div>
+        <div class="sidebar-label sidebar-label--sub">TRUY CẬP NHANH (1 CHẠM)</div>
         <div class="sidebar-quick" aria-label="Lối tắt nhanh">
+            <a class="sidebar-quick-tile @(section is "Teams" or "Attendance" or "Matches" or "FireKeeping" or "Sheets" ? "active" : "")" asp-controller="Teams" asp-action="Index" title="Mở thẳng Đội của tôi: điểm danh, cầu thủ, tỉ số &amp; quỹ">
+                <span>Đội của tôi</span>
+                <span class="tile-arrow" aria-hidden="true">↗</span>
+            </a>
             <a class="sidebar-quick-tile @(section == "Matchmaking" ? "active" : "")" asp-controller="Matchmaking" asp-action="Index" title="Cáp kèo cân trình · Đăng hoặc nhận đối giao lưu nhanh">
                 <span>Cáp kèo</span>
                 <span class="tile-arrow" aria-hidden="true">↗</span>
-            </a>
-            <a class="sidebar-quick-tile @(section == "PartnerPortal" ? "active" : "")" asp-controller="PartnerPortal" asp-action="Index" title="Săn sân trống giờ chót giá ưu đãi 1 chạm">
-                <span>Flash Deals</span>
-                <em class="tile-hot" aria-hidden="true"></em>
             </a>
             <a class="sidebar-quick-tile @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index" title="Mượn cầu thủ đá bù 1 chạm hoặc đăng lịch đi đá ké">
                 <span>Đá ké</span>

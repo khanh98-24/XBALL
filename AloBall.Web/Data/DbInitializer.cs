@@ -1092,6 +1092,9 @@ public static class DbInitializer
         public ApplicationUser KlbOwner { get; set; } = null!;
         public ApplicationUser KlbCaptain { get; set; } = null!;
         public ApplicationUser KlbMember { get; set; } = null!;
+        public ApplicationUser KlbTreasurer { get; set; } = null!;
+        public ApplicationUser KlbStatistician { get; set; } = null!;
+        public ApplicationUser FreePlayer { get; set; } = null!;
         public ApplicationUser SaoVangCaptain { get; set; } = null!;
         public ApplicationUser PhoenixCaptain { get; set; } = null!;
         public ApplicationUser TrangAnCaptain { get; set; } = null!;
@@ -1142,6 +1145,21 @@ public static class DbInitializer
         if (string.IsNullOrWhiteSpace(klbMember.PreferredFoot)) klbMember.PreferredFoot = "Chân trái";
         if (string.IsNullOrWhiteSpace(klbMember.Region)) klbMember.Region = "Cầu Giấy, Hà Nội";
 
+        var klbTreasurer = await GetOrCreateUserAsync("treasurer@klbfc.vn", "Đỗ Hùng Dũng (Thủ quỹ)", "Treasurer@123456", "usr-treasurer-klb-012", "STAMP-TREASURER-KLB-012");
+        if (string.IsNullOrWhiteSpace(klbTreasurer.PlayStyles)) klbTreasurer.PlayStyles = "RELENTLESS+,INTERCEPTOR,BULLET_PASS";
+        if (string.IsNullOrWhiteSpace(klbTreasurer.PreferredFoot)) klbTreasurer.PreferredFoot = "Chân phải";
+        if (string.IsNullOrWhiteSpace(klbTreasurer.Region)) klbTreasurer.Region = "Cầu Giấy, Hà Nội";
+
+        var klbStatistician = await GetOrCreateUserAsync("statistician@klbfc.vn", "Lương Xuân Trường (Thống kê)", "Stat@123456", "usr-stat-klb-013", "STAMP-STAT-KLB-013");
+        if (string.IsNullOrWhiteSpace(klbStatistician.PlayStyles)) klbStatistician.PlayStyles = "INCISIVE+,DRIVEN_LOB,BULLET_PASS";
+        if (string.IsNullOrWhiteSpace(klbStatistician.PreferredFoot)) klbStatistician.PreferredFoot = "Chân phải";
+        if (string.IsNullOrWhiteSpace(klbStatistician.Region)) klbStatistician.Region = "Cầu Giấy, Hà Nội";
+
+        var freePlayer = await GetOrCreateUserAsync("player.free@xball.vn", "Nguyễn Tân Binh", "Player@123456", "usr-player-free-014", "STAMP-PLAYER-FREE-014");
+        if (string.IsNullOrWhiteSpace(freePlayer.PlayStyles)) freePlayer.PlayStyles = "RAPID+,FINESSE,FIRST_TIME";
+        if (string.IsNullOrWhiteSpace(freePlayer.PreferredFoot)) freePlayer.PreferredFoot = "Chân phải";
+        if (string.IsNullOrWhiteSpace(freePlayer.Region)) freePlayer.Region = "Cầu Giấy, Hà Nội";
+
         var saiGonUnitedCaptain = await GetOrCreateUserAsync("captain@saigonunited.vn", "Phạm Sài Gòn", "SaiGon@123456", "usr-captain-sgu-009", "STAMP-CAPTAIN-SGU-009");
         if (string.IsNullOrWhiteSpace(saiGonUnitedCaptain.PlayStyles)) saiGonUnitedCaptain.PlayStyles = "FINESSE+,CLINICAL,TRICKSTER";
         if (string.IsNullOrWhiteSpace(saiGonUnitedCaptain.PreferredFoot)) saiGonUnitedCaptain.PreferredFoot = "Chân phải";
@@ -1163,6 +1181,9 @@ public static class DbInitializer
             KlbOwner = klbOwner,
             KlbCaptain = klbCaptain,
             KlbMember = klbMember,
+            KlbTreasurer = klbTreasurer,
+            KlbStatistician = klbStatistician,
+            FreePlayer = freePlayer,
             SaoVangCaptain = await GetOrCreateUserAsync("captain@saovangfc.vn", "Hoàng Sao Vàng", "SaoVang@123456", "usr-captain-sv-005", "STAMP-CAPTAIN-SV-005"),
             PhoenixCaptain = await GetOrCreateUserAsync("captain@phoenixfc.vn", "Vũ Phượng Hoàng", "Phoenix@123456", "usr-captain-ph-006", "STAMP-CAPTAIN-PH-006"),
             TrangAnCaptain = await GetOrCreateUserAsync("captain@tranganfc.vn", "Đinh Tràng An", "TrangAn@123456", "usr-captain-ta-007", "STAMP-CAPTAIN-TA-007"),
@@ -1331,6 +1352,8 @@ public static class DbInitializer
         // Gán ban cán sự / Thành viên nếu chưa có
         await EnsureMembershipAsync(db, klb.Id, users.KlbOwner.Id, TeamRole.Owner, true);
         await EnsureMembershipAsync(db, klb.Id, users.KlbCaptain.Id, TeamRole.Manager, true);
+        await EnsureMembershipAsync(db, klb.Id, users.KlbTreasurer.Id, TeamRole.Treasurer, true);
+        await EnsureMembershipAsync(db, klb.Id, users.KlbStatistician.Id, TeamRole.Statistician, true);
         await EnsureMembershipAsync(db, klb.Id, users.KlbMember.Id, TeamRole.Member, false);
         await EnsureMembershipAsync(db, saoVang.Id, users.SaoVangCaptain.Id, TeamRole.Owner, true);
         await EnsureMembershipAsync(db, phoenix.Id, users.PhoenixCaptain.Id, TeamRole.Owner, true);
@@ -1498,9 +1521,9 @@ public static class DbInitializer
         await AddOrUpdatePlayerAsync(db, teamId, "Đỗ Thanh Bình", 3, "Hậu vệ cánh phải", PositionCodes.RB, new[] { PositionCodes.RM, PositionCodes.CB }, null, "THANH BINH", 176, 70, "RELENTLESS+,TACKLE_MASTER,RAPID", "Chân phải", "Phong trào");
 
         await AddOrUpdatePlayerAsync(db, teamId, "Nguyễn Văn Chủ Tịch", 10, "Tiền vệ trung tâm", PositionCodes.CM, new[] { PositionCodes.CAM, PositionCodes.ST }, users.KlbOwner.Id, "VAN CHU TICH", 172, 68, "MAESTRO+,TIKI_TAKA,INCISIVE,FIRST_TIME", "Chân phải", "Bán chuyên / Phủi cứng");
-        await AddOrUpdatePlayerAsync(db, teamId, "Đỗ Hùng Dũng", 16, "Tiền vệ phòng ngự", PositionCodes.CDM, new[] { PositionCodes.CM, PositionCodes.CB }, null, "HUNG DUNG", 174, 69, "RELENTLESS+,INTERCEPTOR,BULLET_PASS", "Chân phải", "Phủi cứng");
+        await AddOrUpdatePlayerAsync(db, teamId, "Đỗ Hùng Dũng", 16, "Tiền vệ phòng ngự", PositionCodes.CDM, new[] { PositionCodes.CM, PositionCodes.CB }, users.KlbTreasurer.Id, "HUNG DUNG", 174, 69, "RELENTLESS+,INTERCEPTOR,BULLET_PASS", "Chân phải", "Phủi cứng");
         await AddOrUpdatePlayerAsync(db, teamId, "Nguyễn Quang Hải", 19, "Tiền vệ tấn công", PositionCodes.CAM, new[] { PositionCodes.CM, PositionCodes.RW }, null, "QUANG HAI", 168, 65, "FINESSE+,TIKI_TAKA,DEAD_BALL,ILLUSIONIST", "Chân trái", "Phủi cứng");
-        await AddOrUpdatePlayerAsync(db, teamId, "Lương Xuân Trường", 6, "Tiền vệ trung tâm", PositionCodes.CM, new[] { PositionCodes.CAM, PositionCodes.CDM }, null, "XUAN TRUONG", 177, 71, "INCISIVE+,DRIVEN_LOB,BULLET_PASS", "Chân phải", "Phong trào");
+        await AddOrUpdatePlayerAsync(db, teamId, "Lương Xuân Trường", 6, "Tiền vệ trung tâm", PositionCodes.CM, new[] { PositionCodes.CAM, PositionCodes.CDM }, users.KlbStatistician.Id, "XUAN TRUONG", 177, 71, "INCISIVE+,DRIVEN_LOB,BULLET_PASS", "Chân phải", "Phong trào");
         await AddOrUpdatePlayerAsync(db, teamId, "Phan Văn Đức", 20, "Tiền vệ cánh trái", PositionCodes.LM, new[] { PositionCodes.LW, PositionCodes.LB }, null, "VAN DUC", 173, 67, "OFF_BALL+,FIRST_TIME,CHIP_SHOT", "Chân phải", "Phong trào");
 
         await AddOrUpdatePlayerAsync(db, teamId, "Trần Đội Trưởng", 7, "Tiền đạo cánh phải", PositionCodes.RW, new[] { PositionCodes.RM, PositionCodes.ST }, users.KlbCaptain.Id, "DOI TRUONG", 175, 70, "CUT_INSIDE+,FINESSE,RAPID,ACCELERATOR", "Chân trái", "Phủi cứng");

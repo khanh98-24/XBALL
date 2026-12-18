@@ -351,6 +351,29 @@
             </div>
         </div>
 
+        <!-- 3-PHASE QUICK JUMP & FOCUS BAR (Tinh gọn 45 nút thành 3 pha rõ ràng) -->
+        <div class="arena-card p-2 mb-3 sticky-top shadow-sm" style="top: 64px; z-index: 1015;">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Chuyển nhanh theo pha trận đấu">
+                    <a href="#phasePreMatch" class="btn btn-arena-outline fw-semibold">1. Chuẩn bị &amp; Điểm danh</a>
+                    <a href="#liveScoreForm" class="btn btn-arena-outline fw-semibold">2. Tỉ số, Đội hình &amp; Ghi bàn</a>
+                    <a href="#motmVoteForm" class="btn btn-arena-outline fw-semibold">3. MOTM &amp; Chia tiền</a>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    @if (canViewSplitBill && splitBillPanel != null)
+                    {
+                        <a href="#splitBillSection" class="btn btn-success btn-sm fw-bold">
+                            <i data-lucide="qr-code" class="me-1" aria-hidden="true"></i> Chia tiền VietQR
+                        </a>
+                    }
+                    <a href="#liveScoreForm" class="btn btn-arena-primary btn-sm fw-bold">
+                        <i data-lucide="activity" class="me-1" aria-hidden="true"></i> Cập nhật tỉ số
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div id="phasePreMatch"></div>
+
         <!-- DISCREPANCY ALERT BANNER -->
         @if (hasPitchDiscrepancy && acceptedPitchOffer != null)
         {

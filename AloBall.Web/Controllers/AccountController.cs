@@ -102,7 +102,20 @@ public partial class AccountController : Controller
             {
                 var acctRole = await _auth.GetAccountRoleAsync(signedUser.Id);
                 if (acctRole == AdminRoles.Admin) return RedirectToAction("Dashboard", "Admin");
-                if (acctRole == AdminRoles.Player) return RedirectToAction("Index", "LoanMarket");
+
+                var userTeamIds = await _db.TeamMembers.AsNoTracking()
+                    .Where(m => m.UserId == signedUser.Id)
+                    .Select(m => m.TeamId)
+                    .Distinct()
+                    .Take(2)
+                    .ToListAsync();
+
+                if (userTeamIds.Count == 1)
+                    return RedirectToAction("Dashboard", "Teams", new { id = userTeamIds[0], tab = "manage" });
+                if (userTeamIds.Count > 1)
+                    return RedirectToAction("Index", "Teams");
+                if (acctRole == AdminRoles.Player)
+                    return RedirectToAction("Index", "LoanMarket");
             }
             return RedirectToAction("Index", "Teams");
         }
