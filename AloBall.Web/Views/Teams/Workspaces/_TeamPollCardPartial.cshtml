@@ -1,0 +1,26 @@
+@model AloBall.Web.Data.Entities.Team
+@using AloBall.Web.Data.Entities
+@{
+    bool isManager = ViewBag.IsManager as bool? ?? false;
+    var polls = ViewBag.TeamPolls as List<TeamPoll> ?? new List<TeamPoll>();
+    var latestPoll = polls.FirstOrDefault();
+    string? latestPollJson = ViewBag.LatestPollJson as string;
+}
+
+<div class="js-zalo-poll-host"
+     data-team-id="@Model.Id"
+     data-is-manager="@(isManager ? "true" : "false")"
+     data-initial-poll="@(latestPollJson ?? "")">
+    <div class="js-zalo-poll-body">
+        @if (latestPoll == null)
+        {
+            <div class="small text-muted py-2">
+                Chưa có cuộc bình chọn nào trong đội. @(isManager ? "Bấm \"+ Tạo bình chọn\" để cả đội chọn nhanh như Zalo." : "Khi Ban lãnh đội tạo bình chọn, thẻ sẽ hiện ngay tại đây.")
+            </div>
+        }
+        else
+        {
+            <div class="small text-muted py-2">Đang tải cuộc bình chọn "@latestPoll.Question"...</div>
+        }
+    </div>
+</div>

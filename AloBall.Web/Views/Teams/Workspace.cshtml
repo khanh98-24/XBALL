@@ -318,45 +318,8 @@
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="fw-bold small">Bình chọn nhanh trong đội</span>
                 </div>
-                <div id="teamPollsGrid">
-                    @if (latestPoll == null)
-                    {
-                        <div id="teamPollsEmpty" class="small text-muted">Chưa có bình chọn nào từ Ban lãnh đội.</div>
-                    }
-                    else
-                    {
-                        int totalVotes = latestPoll.Votes.Count;
-                        Guid? myOptionId = latestPoll.Votes.FirstOrDefault(v => v.VoterUserId == currentUserId)?.OptionId;
-                        <div id="poll-card-@latestPoll.Id">
-                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                <span class="small fw-semibold">@latestPoll.Question</span>
-                                <span class="badge @(latestPoll.IsClosed ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success")" id="poll-status-@latestPoll.Id">
-                                    @(latestPoll.IsClosed ? "Đã đóng" : "Đang mở")
-                                </span>
-                            </div>
-                            <div class="d-flex flex-column gap-2" id="poll-options-@latestPoll.Id">
-                                @foreach (var opt in latestPoll.Options.OrderBy(o => o.DisplayOrder))
-                                {
-                                    int cnt = latestPoll.Votes.Count(v => v.OptionId == opt.Id);
-                                    int pct = totalVotes > 0 ? (int)Math.Round(cnt * 100.0 / totalVotes) : 0;
-                                    bool isMine = myOptionId == opt.Id;
-                                    <button type="button"
-                                            class="poll-option-btn @(isMine ? "is-mine" : "")"
-                                            @(latestPoll.IsClosed ? "disabled" : "")
-                                            onclick="voteTeamPoll('@latestPoll.Id', '@opt.Id')">
-                                        <span class="poll-option-fill" style="width: @pct%;"></span>
-                                        <span class="poll-option-content small">
-                                            <span class="fw-semibold">@opt.Label</span>
-                                            <span class="text-muted fw-bold text-nowrap">@cnt (@pct%)</span>
-                                        </span>
-                                    </button>
-                                }
-                            </div>
-                            <div class="mt-2 small text-muted">
-                                <span id="poll-total-@latestPoll.Id">@totalVotes lượt chọn</span>
-                            </div>
-                        </div>
-                    }
+                <div id="teamPollsGridMe">
+                    @await Html.PartialAsync("~/Views/Teams/Workspaces/_TeamPollCardPartial.cshtml", Model)
                 </div>
             </div>
         </div>
@@ -510,48 +473,7 @@ else
                     }
                 </div>
                 <div id="teamPollsGrid">
-                    @if (latestPoll == null)
-                    {
-                        <div id="teamPollsEmpty" class="small text-muted">Chưa có bình chọn nào.</div>
-                    }
-                    else
-                    {
-                        int totalVotes = latestPoll.Votes.Count;
-                        Guid? myOptionId = latestPoll.Votes.FirstOrDefault(v => v.VoterUserId == currentUserId)?.OptionId;
-                        <div id="poll-card-@latestPoll.Id">
-                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                <span class="small fw-semibold">@latestPoll.Question</span>
-                                <span class="badge @(latestPoll.IsClosed ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success")" id="poll-status-@latestPoll.Id">
-                                    @(latestPoll.IsClosed ? "Đã đóng" : "Đang mở")
-                                </span>
-                            </div>
-                            <div class="d-flex flex-column gap-2" id="poll-options-@latestPoll.Id">
-                                @foreach (var opt in latestPoll.Options.OrderBy(o => o.DisplayOrder))
-                                {
-                                    int cnt = latestPoll.Votes.Count(v => v.OptionId == opt.Id);
-                                    int pct = totalVotes > 0 ? (int)Math.Round(cnt * 100.0 / totalVotes) : 0;
-                                    bool isMine = myOptionId == opt.Id;
-                                    <button type="button"
-                                            class="poll-option-btn @(isMine ? "is-mine" : "")"
-                                            @(latestPoll.IsClosed ? "disabled" : "")
-                                            onclick="voteTeamPoll('@latestPoll.Id', '@opt.Id')">
-                                        <span class="poll-option-fill" style="width: @pct%;"></span>
-                                        <span class="poll-option-content small">
-                                            <span class="fw-semibold">@opt.Label</span>
-                                            <span class="text-muted fw-bold text-nowrap">@cnt (@pct%)</span>
-                                        </span>
-                                    </button>
-                                }
-                            </div>
-                            <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
-                                <span id="poll-total-@latestPoll.Id">@totalVotes lượt chọn</span>
-                                @if (isManager && !latestPoll.IsClosed)
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="closeTeamPoll('@latestPoll.Id')">Đóng</button>
-                                }
-                            </div>
-                        </div>
-                    }
+                    @await Html.PartialAsync("~/Views/Teams/Workspaces/_TeamPollCardPartial.cshtml", Model)
                 </div>
             </div>
         </div>
@@ -775,15 +697,47 @@ else
                     <input type="hidden" name="teamId" value="@Model.Id" />
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">Câu hỏi bình chọn <span class="text-danger">*</span></label>
+                            <label class="form-label small fw-bold">Chủ đề bình chọn <span class="text-danger">*</span></label>
                             <input type="text" name="question" class="form-control" required maxlength="200" placeholder="VD: Tuần này đá sân nào / Tăng 2 ăn gì?" />
                         </div>
-                        <label class="form-label small fw-bold">Các lựa chọn (ít nhất 2) <span class="text-danger">*</span></label>
-                        <div class="d-flex flex-column gap-2">
-                            <input type="text" name="options" class="form-control form-control-sm" required maxlength="120" placeholder="Lựa chọn 1" />
-                            <input type="text" name="options" class="form-control form-control-sm" required maxlength="120" placeholder="Lựa chọn 2" />
-                            <input type="text" name="options" class="form-control form-control-sm" maxlength="120" placeholder="Lựa chọn 3 (tùy chọn)" />
-                            <input type="text" name="options" class="form-control form-control-sm" maxlength="120" placeholder="Lựa chọn 4 (tùy chọn)" />
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold mb-0">Các phương án (ít nhất 2) <span class="text-danger">*</span></label>
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" onclick="window.XballPoll.addCreateOptionRow()">
+                                + Thêm phương án
+                            </button>
+                        </div>
+                        <div id="createPollOptionsList" class="d-flex flex-column gap-2 mb-3">
+                            <input type="text" name="options" class="form-control form-control-sm" required maxlength="120" placeholder="Phương án 1" />
+                            <input type="text" name="options" class="form-control form-control-sm" required maxlength="120" placeholder="Phương án 2" />
+                            <input type="text" name="options" class="form-control form-control-sm" maxlength="120" placeholder="Phương án 3 (tùy chọn)" />
+                        </div>
+
+                        <div class="border-top border-secondary-subtle pt-3 d-flex flex-column gap-2">
+                            <div class="small fw-bold text-muted text-uppercase" style="letter-spacing:.05em;">Tùy chọn kiểu Zalo</div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="pollAllowMultiple" name="allowMultipleChoices" value="true">
+                                <label class="form-check-label small" for="pollAllowMultiple">Chọn nhiều phương án</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="pollAllowAddOptions" name="allowAddOptions" value="true">
+                                <label class="form-check-label small" for="pollAllowAddOptions">Cho phép thành viên thêm phương án</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="pollIsAnonymous" name="isAnonymous" value="true">
+                                <label class="form-check-label small" for="pollIsAnonymous">Ẩn người bình chọn (Bình chọn ẩn danh)</label>
+                            </div>
+                            <div class="mt-1">
+                                <label class="form-label small fw-semibold mb-1" for="pollDurationPreset">Thời hạn bình chọn</label>
+                                <select id="pollDurationPreset" name="durationPreset" class="form-select form-select-sm" onchange="window.XballPoll.onDurationPresetChange(this.value)">
+                                    <option value="">Không giới hạn thời gian</option>
+                                    <option value="24h">Tự đóng sau 24 giờ</option>
+                                    <option value="72h">Tự đóng sau 3 ngày</option>
+                                    <option value="custom">Chọn ngày giờ kết thúc...</option>
+                                </select>
+                                <div id="createPollCustomExpiryWrap" class="mt-2 d-none">
+                                    <input type="datetime-local" name="expiresAt" class="form-control form-control-sm" />
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -850,64 +804,6 @@ else
             });
         }
 
-        function getPollCsrf() {
-            return document.querySelector('#teamPollsSection input[name="__RequestVerificationToken"]')?.value
-                || document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
-        }
-
-        function escHtml(s) {
-            return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-        }
-
-        async function voteTeamPoll(pollId, optionId) {
-            const fd = new FormData();
-            fd.append('__RequestVerificationToken', getPollCsrf());
-            fd.append('pollId', pollId);
-            fd.append('optionId', optionId);
-            const resp = await fetch('/Teams/VotePoll', {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-                body: fd
-            });
-            const json = await resp.json().catch(() => ({}));
-            if (resp.ok && json.success) {
-                const optContainers = document.querySelectorAll(`[id="poll-options-${pollId}"]`);
-                const totalEls = document.querySelectorAll(`[id="poll-total-${pollId}"]`);
-                if (optContainers.length && Array.isArray(json.options)) {
-                    const html = json.options.map(o => `
-                        <button type="button" class="poll-option-btn ${o.isMine ? 'is-mine' : ''}" onclick="voteTeamPoll('${pollId}', '${o.id}')">
-                            <span class="poll-option-fill" style="width: ${o.pct}%;"></span>
-                            <span class="poll-option-content small">
-                                <span class="fw-semibold">${escHtml(o.label)}</span>
-                                <span class="text-muted fw-bold text-nowrap">${o.votes} (${o.pct}%)</span>
-                            </span>
-                        </button>`).join('');
-                    optContainers.forEach(el => { el.innerHTML = html; });
-                }
-                totalEls.forEach(el => { el.textContent = `${json.totalVotes} lượt chọn`; });
-                if (window.XballRealtime) window.XballRealtime.showToast('Đã bình chọn', json.message || 'Đã lưu lựa chọn!', { variant: 'success', delay: 3000 });
-            } else {
-                alert(json.message || 'Chưa ghi nhận được bình chọn. Vui lòng thử lại.');
-            }
-        }
-
-        async function closeTeamPoll(pollId) {
-            const fd = new FormData();
-            fd.append('__RequestVerificationToken', getPollCsrf());
-            fd.append('pollId', pollId);
-            const resp = await fetch('/Teams/ClosePoll', {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-                body: fd
-            });
-            if (resp.ok) {
-                const st = document.getElementById(`poll-status-${pollId}`);
-                if (st) { st.className = 'badge bg-secondary-subtle text-secondary'; st.textContent = 'Đã đóng'; }
-                const opts = document.getElementById(`poll-options-${pollId}`);
-                if (opts) opts.querySelectorAll('button').forEach(b => b.disabled = true);
-            }
-        }
-
         async function submitCreateTeamPoll(e) {
             e.preventDefault();
             const form = e.target;
@@ -917,34 +813,18 @@ else
                 body: new FormData(form)
             });
             const json = await resp.json().catch(() => ({}));
-            if (resp.ok && json.success) {
-                const grid = document.getElementById('teamPollsGrid');
-                if (grid) {
-                    const optsHtml = (json.options || []).map(o => `
-                        <button type="button" class="poll-option-btn" onclick="voteTeamPoll('${json.pollId}', '${o.id}')">
-                            <span class="poll-option-fill" style="width: 0%;"></span>
-                            <span class="poll-option-content small">
-                                <span class="fw-semibold">${escHtml(o.label)}</span>
-                                <span class="text-muted fw-bold text-nowrap">0 (0%)</span>
-                            </span>
-                        </button>`).join('');
-                    grid.innerHTML = `
-                        <div id="poll-card-${json.pollId}">
-                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                <span class="small fw-semibold">${escHtml(json.question)}</span>
-                                <span class="badge bg-success-subtle text-success" id="poll-status-${json.pollId}">Đang mở</span>
-                            </div>
-                            <div class="d-flex flex-column gap-2" id="poll-options-${json.pollId}">${optsHtml}</div>
-                            <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
-                                <span id="poll-total-${json.pollId}">0 lượt chọn</span>
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="closeTeamPoll('${json.pollId}')">Đóng</button>
-                            </div>
-                        </div>`;
+            if (resp.ok && json.success && json.poll) {
+                if (window.XballPoll) {
+                    window.XballPoll.applyRealtimeUpdate({ eventType: 'created', poll: json.poll });
                 }
                 form.reset();
+                const customWrap = document.getElementById('createPollCustomExpiryWrap');
+                if (customWrap) customWrap.classList.add('d-none');
                 const modalEl = document.getElementById('createTeamPollModal');
                 if (modalEl && window.bootstrap) bootstrap.Modal.getInstance(modalEl)?.hide();
                 if (window.XballRealtime) window.XballRealtime.showToast('Đã đăng bình chọn', json.message || 'Thành công!', { variant: 'success', delay: 3500 });
+            } else {
+                alert(json.message || 'Chưa tạo được bình chọn. Vui lòng kiểm tra lại câu hỏi và ít nhất 2 phương án.');
             }
         }
         async function updateMyAvailability(teamId, playerId, statusVal) {
@@ -971,4 +851,5 @@ else
             }
         }
     </script>
+    @await Html.PartialAsync("~/Views/Teams/Workspaces/_TeamPollScriptsPartial.cshtml")
 }

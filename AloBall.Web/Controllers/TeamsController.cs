@@ -1053,6 +1053,10 @@ public partial class TeamsController : Controller
             .Take(3)
             .ToListAsync();
         ViewBag.TeamPolls = polls;
+        if (polls.FirstOrDefault() is { } latestPollForJson)
+        {
+            ViewBag.LatestPollJson = System.Text.Json.JsonSerializer.Serialize(await BuildPollPayloadAsync(latestPollForJson, user.Id));
+        }
 
         // Thống kê quỹ & khoản chưa thu (MatchSettlement + SplitBill VietQR)
         var unpaidSettlements = await _db.MatchSettlementMemberAllocations

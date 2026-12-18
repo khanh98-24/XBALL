@@ -105,7 +105,12 @@ public static class DbInitializer
                         ""VoterUserId"" text NOT NULL,
                         ""VotedAt"" timestamp with time zone NOT NULL DEFAULT NOW()
                     );
-                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_TeamPollVotes_PollId_VoterUserId"" ON ""TeamPollVotes"" (""PollId"", ""VoterUserId"");
+                    DROP INDEX IF EXISTS ""IX_TeamPollVotes_PollId_VoterUserId"";
+                    CREATE UNIQUE INDEX IF NOT EXISTS ""IX_TeamPollVotes_PollId_OptionId_VoterUserId"" ON ""TeamPollVotes"" (""PollId"", ""OptionId"", ""VoterUserId"");
+                    ALTER TABLE ""TeamPolls"" ADD COLUMN IF NOT EXISTS ""AllowMultipleChoices"" boolean NOT NULL DEFAULT FALSE;
+                    ALTER TABLE ""TeamPolls"" ADD COLUMN IF NOT EXISTS ""AllowAddOptions"" boolean NOT NULL DEFAULT FALSE;
+                    ALTER TABLE ""TeamPolls"" ADD COLUMN IF NOT EXISTS ""IsAnonymous"" boolean NOT NULL DEFAULT FALSE;
+                    ALTER TABLE ""TeamPolls"" ADD COLUMN IF NOT EXISTS ""ExpiresAt"" timestamp with time zone NULL;
                     CREATE TABLE IF NOT EXISTS ""MatchMotmVotes"" (
                         ""Id"" uuid NOT NULL PRIMARY KEY,
                         ""MatchId"" uuid NOT NULL REFERENCES ""Matches""(""Id"") ON DELETE CASCADE,
@@ -479,7 +484,8 @@ public static class DbInitializer
                     ""VoterUserId"" TEXT NOT NULL,
                     ""VotedAt"" TEXT NOT NULL
                 );
-                CREATE UNIQUE INDEX IF NOT EXISTS ""IX_TeamPollVotes_PollId_VoterUserId"" ON ""TeamPollVotes"" (""PollId"", ""VoterUserId"");
+                DROP INDEX IF EXISTS ""IX_TeamPollVotes_PollId_VoterUserId"";
+                CREATE UNIQUE INDEX IF NOT EXISTS ""IX_TeamPollVotes_PollId_OptionId_VoterUserId"" ON ""TeamPollVotes"" (""PollId"", ""OptionId"", ""VoterUserId"");
                 CREATE TABLE IF NOT EXISTS ""MatchMotmVotes"" (
                     ""Id"" TEXT NOT NULL PRIMARY KEY,
                     ""MatchId"" TEXT NOT NULL REFERENCES ""Matches""(""Id"") ON DELETE CASCADE,
@@ -492,6 +498,10 @@ public static class DbInitializer
         }
         catch { }
 
+        try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TeamPolls ADD COLUMN AllowMultipleChoices INTEGER NOT NULL DEFAULT 0;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TeamPolls ADD COLUMN AllowAddOptions INTEGER NOT NULL DEFAULT 0;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TeamPolls ADD COLUMN IsAnonymous INTEGER NOT NULL DEFAULT 0;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE TeamPolls ADD COLUMN ExpiresAt TEXT NULL;"); } catch { }
         try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE AspNetUsers ADD COLUMN PreferredFoot TEXT NULL;"); } catch { }
         try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE AspNetUsers ADD COLUMN Experience TEXT NULL;"); } catch { }
         try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE AspNetUsers ADD COLUMN Region TEXT NULL;"); } catch { }

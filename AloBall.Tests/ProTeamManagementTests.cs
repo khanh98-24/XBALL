@@ -263,4 +263,81 @@ public class ProTeamManagementTests
         using var remDoc = JsonDocument.Parse(await remRes.Content.ReadAsStringAsync());
         Assert.Equal(1, remDoc.RootElement.GetProperty("remindedCount").GetInt32());
     }
+
+    [Fact]
+    public async Task ZaloStylePoll_MultiChoice_AddOption_AndMemberVoteChange()
+    {
+        using var app = new RequirementsWebFactory();
+        await app.Seed();
+
+        using var ownerClient = app.Client("owner");
+        ownerClient.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
+        using var memberClient = app.Client("member");
+        memberClient.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
+
+        // 1. Leader tạo bình chọn kiểu Zalo: chọn nhiều + cho thành viên thêm phương án + không ẩn danh
+        var ownerDashHtml = await ownerClient.GetStringAsync($"/Teams/Dashboard/{app.TeamA}");
+        var ownerToken = System.Text.RegularExpressions.Regex.Match(ownerDashHtml, @"__RequestVerificationToken[^>]+value=""([^""]+)""").Groups[1].Value;
+        var createForm = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", ownerToken),
+            new("teamId", app.TeamA.ToString()),
+            new("question", "Tăng 2 ăn gì anh em?"),
+            new("options", "Lẩu bò"),
+            new("options", "Bia hơi"),
+            new("allowMultipleChoices", "true"),
+            new("allowAddOptions", "true"),
+            new("isAnonymous", "false"),
+            new("durationPreset", "24h")
+        };
+        var createRes = await ownerClient.PostAsync("/Teams/CreatePoll", new FormUrlEncodedContent(createForm));
+        Assert.Equal(HttpStatusCode.OK, createRes.StatusCode);
+        using var createDoc = JsonDocument.Parse(await createRes.Content.ReadAsStringAsync());
+        Assert.True(createDoc.RootElement.GetProperty("success").GetBoolean());
+        var pollId = createDoc.RootElement.GetProperty("pollId").GetGuid();
+        var opt1 = createDoc.RootElement.GetProperty("options")[0].GetProperty("id").GetGuid();
+        var opt2 = createDoc.RootElement.GetProperty("options")[1].GetProperty("id").GetGuid();
+
+        // 2. Thành viên (không phải người tạo) tự thêm phương án mới
+        var addRes = await app.Post(memberClient, "/Teams/AddPollOption", new()
+        {
+            ["pollId"] = pollId.ToString(),
+            ["label"] = "Nướng than hoa"
+        });
+        Assert.Equal(HttpStatusCode.OK, addRes.StatusCode);
+        using var addDoc = JsonDocument.Parse(await addRes.Content.ReadAsStringAsync());
+        var addedOpts = addDoc.RootElement.GetProperty("poll").GetProperty("options");
+        Assert.Equal(3, addedOpts.GetArrayLength());
+        var opt3 = addedOpts[2].GetProperty("id").GetGuid();
+
+        // 3. Thành viên chọn nhiều phương án (opt1 + opt3)
+        var memberDashHtml = await memberClient.GetStringAsync($"/Teams/Dashboard/{app.TeamA}");
+        var memberToken = System.Text.RegularExpressions.Regex.Match(memberDashHtml, @"__RequestVerificationToken[^>]+value=""([^""]+)""").Groups[1].Value;
+        var voteForm = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", memberToken),
+            new("pollId", pollId.ToString()),
+            new("optionIds", opt1.ToString()),
+            new("optionIds", opt3.ToString())
+        };
+        var voteRes = await memberClient.PostAsync("/Teams/VotePoll", new FormUrlEncodedContent(voteForm));
+        Assert.Equal(HttpStatusCode.OK, voteRes.StatusCode);
+        using var voteDoc = JsonDocument.Parse(await voteRes.Content.ReadAsStringAsync());
+        Assert.Equal(2, voteDoc.RootElement.GetProperty("totalVotes").GetInt32());
+        Assert.Equal(1, voteDoc.RootElement.GetProperty("totalVoters").GetInt32());
+
+        // 4. Thành viên đổi bình chọn sang chỉ opt2 → không trùng phiếu cũ
+        var changeForm = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", memberToken),
+            new("pollId", pollId.ToString()),
+            new("optionIds", opt2.ToString())
+        };
+        var changeRes = await memberClient.PostAsync("/Teams/VotePoll", new FormUrlEncodedContent(changeForm));
+        Assert.Equal(HttpStatusCode.OK, changeRes.StatusCode);
+        using var changeDoc = JsonDocument.Parse(await changeRes.Content.ReadAsStringAsync());
+        Assert.Equal(1, changeDoc.RootElement.GetProperty("totalVotes").GetInt32());
+        Assert.Equal(1, changeDoc.RootElement.GetProperty("totalVoters").GetInt32());
+        Assert.Equal(opt2, changeDoc.RootElement.GetProperty("myOptionId").GetGuid());
+    }
 }

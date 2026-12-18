@@ -187,44 +187,7 @@
                 <span class="fw-bold small">Bình chọn nhanh trong đội</span>
             </div>
             <div id="teamPollsGrid">
-                @if (latestPoll == null)
-                {
-                    <div id="teamPollsEmpty" class="small text-muted">Chưa có bình chọn nào từ Ban lãnh đội.</div>
-                }
-                else
-                {
-                    int totalVotes = latestPoll.Votes.Count;
-                    Guid? myOptionId = latestPoll.Votes.FirstOrDefault(v => v.VoterUserId == currentUserId)?.OptionId;
-                    <div id="poll-card-@latestPoll.Id">
-                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                            <span class="small fw-semibold">@latestPoll.Question</span>
-                            <span class="badge @(latestPoll.IsClosed ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success")" id="poll-status-@latestPoll.Id">
-                                @(latestPoll.IsClosed ? "Đã đóng" : "Đang mở")
-                            </span>
-                        </div>
-                        <div class="d-flex flex-column gap-2" id="poll-options-@latestPoll.Id">
-                            @foreach (var opt in latestPoll.Options.OrderBy(o => o.DisplayOrder))
-                            {
-                                int cnt = latestPoll.Votes.Count(v => v.OptionId == opt.Id);
-                                int pct = totalVotes > 0 ? (int)Math.Round(cnt * 100.0 / totalVotes) : 0;
-                                bool isMine = myOptionId == opt.Id;
-                                <button type="button"
-                                        class="poll-option-btn @(isMine ? "is-mine" : "")"
-                                        @(latestPoll.IsClosed ? "disabled" : "")
-                                        onclick="voteTeamPoll('@latestPoll.Id', '@opt.Id')">
-                                    <span class="poll-option-fill" style="width: @pct%;"></span>
-                                    <span class="poll-option-content small">
-                                        <span class="fw-semibold">@opt.Label</span>
-                                        <span class="text-muted fw-bold text-nowrap">@cnt (@pct%)</span>
-                                    </span>
-                                </button>
-                            }
-                        </div>
-                        <div class="mt-2 small text-muted">
-                            <span id="poll-total-@latestPoll.Id">@totalVotes lượt chọn</span>
-                        </div>
-                    </div>
-                }
+                @await Html.PartialAsync("~/Views/Teams/Workspaces/_TeamPollCardPartial.cshtml", Model)
             </div>
         </div>
     </div>

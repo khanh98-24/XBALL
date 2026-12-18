@@ -205,6 +205,10 @@ public class TeamPoll
     public string CreatedByUserId { get; set; } = string.Empty;
 
     public bool IsClosed { get; set; } = false;
+    public bool AllowMultipleChoices { get; set; } = false;
+    public bool AllowAddOptions { get; set; } = false;
+    public bool IsAnonymous { get; set; } = false;
+    public DateTime? ExpiresAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<TeamPollOption> Options { get; set; } = new List<TeamPollOption>();

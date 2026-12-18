@@ -7,7 +7,8 @@
         ScoreUpdated: [],
         GoalEventsUpdated: [],
         AttendanceUpdated: [],
-        AttendanceNudge: []
+        AttendanceNudge: [],
+        TeamPollUpdated: []
     };
 
     let connection = null;
@@ -117,6 +118,10 @@
             }
         });
 
+        connection.on('TeamPollUpdated', (payload) => {
+            listeners.TeamPollUpdated.forEach((fn) => { try { fn(payload); } catch (_) { } });
+        });
+
         connection.onreconnected(() => {
             rejoinAll();
         });
@@ -163,6 +168,7 @@
 
     window.AloBallRealtime = {
         showToast,
+        start,
         on(eventName, handler) {
             if (listeners[eventName]) listeners[eventName].push(handler);
         },
@@ -190,6 +196,7 @@
             }
         }
     };
+    window.XballRealtime = window.AloBallRealtime;
 
     document.addEventListener('DOMContentLoaded', () => {
         const hasGlobalScores = document.querySelector('[data-live-match-id]');

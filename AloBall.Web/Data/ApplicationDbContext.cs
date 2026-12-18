@@ -581,7 +581,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IDataPro
         {
             entity.HasOne(v => v.Poll).WithMany(p => p.Votes).HasForeignKey(v => v.PollId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(v => v.Option).WithMany().HasForeignKey(v => v.OptionId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasIndex(v => new { v.PollId, v.VoterUserId }).IsUnique();
+            entity.HasIndex(v => new { v.PollId, v.OptionId, v.VoterUserId }).IsUnique();
         });
 
         builder.Entity<MatchMotmVote>(entity =>
