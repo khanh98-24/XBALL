@@ -1086,6 +1086,42 @@ public partial class TeamsController : Controller
         ViewBag.IncomingChallenges = incomingChallenges;
         ViewBag.OutgoingChallenges = outgoingChallenges;
 
+        // Dữ liệu cá nhân hóa cho Cầu thủ (hồ sơ của tôi, trạng thái báo quân của tôi, công nợ của tôi)
+        var myPlayer = team.Players.FirstOrDefault(p => p.LinkedUserId == user.Id);
+        ViewBag.MyPlayer = myPlayer;
+        if (upcomingSessions.FirstOrDefault() is { } nextSess && myPlayer != null)
+        {
+            ViewBag.MyNextAttendanceRecord = nextSess.Records.FirstOrDefault(r => r.PlayerId == myPlayer.Id);
+        }
+
+        decimal myPersonalDebt = 0m;
+        if (myPlayer != null)
+        {
+            var myShareDebt = await _db.MatchExpenseShares.AsNoTracking()
+                .Where(s => s.MatchExpense.TeamId == id
+                            && s.PaymentStatus == ExpenseSharePaymentStatus.Unpaid
+                            && s.TotalAmount > 0
+                            && (s.LinkedUserId == user.Id || s.PlayerId == myPlayer.Id))
+                .Select(s => s.TotalAmount)
+                .ToListAsync();
+            var myAllocDebt = await _db.MatchSettlementMemberAllocations.AsNoTracking()
+                .Where(a => a.Settlement.TeamId == id
+                            && a.PaymentStatus != PaymentStatus.Paid
+                            && a.PlayerId == myPlayer.Id)
+                .Select(a => new { a.AdjustedAmount, a.AmountPaid })
+                .ToListAsync();
+            var myFineDebt = await _db.AttendanceRecords.AsNoTracking()
+                .Where(r => r.Session.TeamId == id
+                            && !r.IsPaid && !r.IsExempt && r.FineAmount > 0
+                            && r.PlayerId == myPlayer.Id)
+                .Select(r => r.FineAmount)
+                .ToListAsync();
+            myPersonalDebt = myShareDebt.Sum()
+                + myAllocDebt.Sum(a => Math.Max(0m, a.AdjustedAmount - a.AmountPaid))
+                + myFineDebt.Sum();
+        }
+        ViewBag.MyPersonalDebt = myPersonalDebt;
+
         return View("Workspace", team);
     }
 
