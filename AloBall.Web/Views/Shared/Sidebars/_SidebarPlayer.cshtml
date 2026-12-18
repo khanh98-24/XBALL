@@ -1,0 +1,52 @@
+@{
+    var section = ViewData["SidebarSection"] as string ?? "Home";
+    Guid? primaryTeamId = ViewData["PrimaryTeamId"] as Guid?;
+    var myTeamUrl = primaryTeamId.HasValue ? $"/Teams/Dashboard/{primaryTeamId.Value}" : "/Teams";
+    var attendanceUrl = primaryTeamId.HasValue ? $"/Attendance/Sessions?teamId={primaryTeamId.Value}" : "/Teams";
+    var matchesUrl = primaryTeamId.HasValue ? $"/Matches?teamId={primaryTeamId.Value}" : "/Teams";
+    var financeUrl = primaryTeamId.HasValue ? $"/Finance/TeamReport?teamId={primaryTeamId.Value}" : "/Teams";
+    var messagesUrl = primaryTeamId.HasValue ? $"/Teams/Messages?teamId={primaryTeamId.Value}" : "/Teams";
+}
+<div class="px-2 mb-2">
+    <span class="badge w-100 py-1.5 text-start d-inline-flex align-items-center gap-1.5" style="background: rgba(148,163,184,0.14); color: #CBD5E1; border: 1px solid rgba(148,163,184,0.28);">
+        <i data-lucide="user" aria-hidden="true"></i> PHÒNG THAY ĐỒ CÁ NHÂN
+    </span>
+</div>
+<div class="sidebar-label">CÁ NHÂN &amp; ĐỘI BÓNG</div>
+<nav class="primary-nav d-flex flex-column gap-1 mb-3" aria-label="Menu Cầu thủ">
+    <a class="nav-sublink @(section == "Teams" ? "active" : "")" href="@myTeamUrl">
+        <i data-lucide="home" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Không gian của tôi</strong><small>Báo quân · Thẻ · Công nợ · CLB</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Attendance" ? "active" : "")" href="@attendanceUrl">
+        <i data-lucide="calendar-check" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Lịch ra sân</strong><small>Các buổi sinh hoạt của đội</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Matches" ? "active" : "")" href="@matchesUrl">
+        <i data-lucide="trophy" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Trận đấu &amp; Tỉ số</strong><small>Tỉ số Live · Bình chọn MOTM</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Finance" ? "active" : "")" href="@financeUrl">
+        <i data-lucide="qr-code" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Đóng tiền quỹ</strong><small>Công nợ &amp; 1 mã VietQR của tôi</small></span>
+    </a>
+    <a class="nav-sublink @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index">
+        <i data-lucide="user-plus" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Đi đá ké</strong><small>Tìm kèo đá lẻ gần khu vực</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Home" || section == "Leaderboard" ? "active" : "")" asp-controller="Home" asp-action="Explore">
+        <i data-lucide="compass" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Khám phá &amp; BXH</strong><small>Sân chơi &amp; Bảng xếp hạng Sao</small></span>
+    </a>
+</nav>
+<div class="sidebar-label sidebar-label--sub">LIÊN KẾT NHANH</div>
+<div class="sidebar-quick" aria-label="Lối tắt Cầu thủ">
+    <a class="sidebar-quick-tile" href="@messagesUrl">
+        <span>Nhắn đội</span>
+        <span class="tile-arrow" aria-hidden="true">↗</span>
+    </a>
+    <a class="sidebar-quick-tile" asp-controller="Account" asp-action="Profile">
+        <span>Hồ sơ tôi</span>
+        <span class="tile-arrow" aria-hidden="true">↗</span>
+    </a>
+</div>

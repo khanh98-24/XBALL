@@ -1,0 +1,41 @@
+@{
+    var section = ViewData["SidebarSection"] as string ?? "Home";
+    Guid? primaryTeamId = ViewData["PrimaryTeamId"] as Guid?;
+    var myTeamUrl = primaryTeamId.HasValue ? $"/Teams/Dashboard/{primaryTeamId.Value}" : "/Teams";
+    var attendanceUrl = primaryTeamId.HasValue ? $"/Attendance/Sessions?teamId={primaryTeamId.Value}" : "/Teams";
+    var matchesUrl = primaryTeamId.HasValue ? $"/Matches?teamId={primaryTeamId.Value}" : "/Teams";
+    var fireUrl = primaryTeamId.HasValue ? $"/FireKeeping?teamId={primaryTeamId.Value}" : "/Teams";
+    var financeUrl = primaryTeamId.HasValue ? $"/Finance/TeamReport?teamId={primaryTeamId.Value}" : "/Teams";
+}
+<div class="px-2 mb-2">
+    <span class="badge w-100 py-1.5 text-start d-inline-flex align-items-center gap-1.5" style="background: rgba(14,165,233,0.16); color: #38BDF8; border: 1px solid rgba(14,165,233,0.35);">
+        <i data-lucide="bar-chart-3" aria-hidden="true"></i> PHÒNG CHUYÊN MÔN · THỐNG KÊ
+    </span>
+</div>
+<div class="sidebar-label">CHUYÊN MÔN &amp; CÁ NHÂN</div>
+<nav class="primary-nav d-flex flex-column gap-1 mb-3" aria-label="Menu Thống kê">
+    <a class="nav-sublink @(section == "Teams" ? "active" : "")" href="@myTeamUrl">
+        <i data-lucide="bar-chart-3" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Phòng Thống kê &amp; Tôi</strong><small>Lịch điểm danh · Cá nhân tôi</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Attendance" ? "active" : "")" href="@attendanceUrl">
+        <i data-lucide="calendar-check" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Sinh hoạt &amp; Điểm danh</strong><small>Tạo lịch · Chốt sân · Thúc giục</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Matches" ? "active" : "")" href="@matchesUrl">
+        <i data-lucide="trophy" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Trận đấu &amp; Ghi bàn</strong><small>Tỉ số Live · Chia đội · MOTM</small></span>
+    </a>
+    <a class="nav-sublink @(section == "FireKeeping" ? "active" : "")" href="@fireUrl">
+        <i data-lucide="flame" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Giữ Lửa &amp; Cúp tháng</strong><small>Chuyên cần &amp; miễn phạt</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Finance" ? "active" : "")" href="@financeUrl">
+        <i data-lucide="qr-code" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Quỹ &amp; Công nợ của tôi</strong><small>Quét 1 mã VietQR cá nhân</small></span>
+    </a>
+    <a class="nav-sublink @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index">
+        <i data-lucide="user-plus" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Chợ đá ké</strong><small>Nhận kèo đá lẻ quanh khu vực</small></span>
+    </a>
+</nav>

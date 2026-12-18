@@ -1,0 +1,51 @@
+@{
+    var section = ViewData["SidebarSection"] as string ?? "Home";
+    Guid? primaryTeamId = ViewData["PrimaryTeamId"] as Guid?;
+    var myTeamUrl = primaryTeamId.HasValue ? $"/Teams/Dashboard/{primaryTeamId.Value}" : "/Teams";
+    var financeUrl = primaryTeamId.HasValue ? $"/Finance/TeamReport?teamId={primaryTeamId.Value}" : "/Teams";
+    var attendanceUrl = primaryTeamId.HasValue ? $"/Attendance/Sessions?teamId={primaryTeamId.Value}" : "/Teams";
+    var matchesUrl = primaryTeamId.HasValue ? $"/Matches?teamId={primaryTeamId.Value}" : "/Teams";
+}
+<div class="px-2 mb-2">
+    <span class="badge w-100 py-1.5 text-start d-inline-flex align-items-center gap-1.5" style="background: rgba(245,158,11,0.16); color: #F59E0B; border: 1px solid rgba(245,158,11,0.35);">
+        <i data-lucide="wallet" aria-hidden="true"></i> PHÒNG TÀI CHÍNH · THỦ QUỸ
+    </span>
+</div>
+<div class="sidebar-label">QUỸ ĐỘI &amp; CÁ NHÂN</div>
+<nav class="primary-nav d-flex flex-column gap-1 mb-3" aria-label="Menu Thủ quỹ">
+    <a class="nav-sublink @(section == "Teams" ? "active" : "")" href="@myTeamUrl">
+        <i data-lucide="wallet" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Phòng Thủ quỹ &amp; Tôi</strong><small>Tổng quan thu chi · Cá nhân tôi</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Finance" ? "active" : "")" href="@financeUrl">
+        <i data-lucide="receipt" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Sổ Quỹ &amp; Hóa đơn</strong><small>Thu tiền VietQR · Công nợ</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Attendance" ? "active" : "")" href="@attendanceUrl">
+        <i data-lucide="calendar-check" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Lịch &amp; Báo quân tôi</strong><small>Điểm danh buổi sắp đá</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Matches" ? "active" : "")" href="@matchesUrl">
+        <i data-lucide="trophy" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Trận đấu &amp; Tỉ số</strong><small>Tỉ số · MOTM · Chia tiền trận</small></span>
+    </a>
+    <a class="nav-sublink @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index">
+        <i data-lucide="user-plus" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Chợ đá ké</strong><small>Nhận kèo đá lẻ quanh khu vực</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Home" ? "active" : "")" asp-controller="Home" asp-action="Explore">
+        <i data-lucide="compass" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Khám phá &amp; BXH</strong><small>Tin sân cỏ &amp; BXH Sao</small></span>
+    </a>
+</nav>
+<div class="sidebar-label sidebar-label--sub">CÔNG CỤ THỦ QUỸ</div>
+<div class="sidebar-quick" aria-label="Lối tắt Thủ quỹ">
+    <button type="button" class="sidebar-quick-tile border-0" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal">
+        <span>Chia VietQR</span>
+        <span class="tile-arrow" aria-hidden="true">↗</span>
+    </button>
+    <a class="sidebar-quick-tile" href="@(primaryTeamId.HasValue ? $"/Teams/Dashboard/{primaryTeamId.Value}?tab=info" : "/Teams")">
+        <span>STK VietQR</span>
+        <span class="tile-arrow" aria-hidden="true">↗</span>
+    </a>
+</div>

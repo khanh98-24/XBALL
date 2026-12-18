@@ -1,0 +1,231 @@
+@model AloBall.Web.Data.Entities.Team
+@using AloBall.Web.Data.Entities
+@{
+    string currentUserId = ViewBag.CurrentUserId as string ?? "";
+    var myPlayer = ViewBag.MyPlayer as Player;
+    var myNextRecord = ViewBag.MyNextAttendanceRecord as AttendanceRecord;
+    decimal myPersonalDebt = ViewBag.MyPersonalDebt as decimal? ?? 0m;
+    var upcoming = ViewBag.UpcomingSessions as List<AttendanceSession> ?? new();
+    var teamPolls = ViewBag.TeamPolls as List<TeamPoll> ?? new();
+    int unreadMsg = ViewBag.UnreadMessagesCount as int? ?? 0;
+    int activePlayersCount = Model.Players.Count(p => p.IsActive);
+    int nextTargetSquad = ViewBag.NextSessionTargetSquad as int? ?? 14;
+    var next = upcoming.FirstOrDefault();
+    var latestPoll = teamPolls.FirstOrDefault();
+    var leaders = Model.Members.Where(m => m.Role is TeamRole.Owner or TeamRole.Manager).ToList();
+    string publicUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/doi/{Model.Slug}";
+
+    var myAvail = myPlayer?.AvailabilityStatus ?? PlayerAvailabilityStatus.Available;
+    bool isAttending = myNextRecord?.Response == ResponseStatus.Attending;
+    bool isExcused = myNextRecord?.Response == ResponseStatus.Excused;
+    string myRsvpLabel = myNextRecord == null
+        ? "Chưa có danh sách"
+        : isAttending ? "Bạn đã báo: Đi được"
+        : isExcused ? "Bạn đã báo: Báo bận"
+        : "Bạn chưa báo quân";
+    string myRsvpBadge = isAttending ? "bg-success text-white" : isExcused ? "bg-secondary text-white" : "bg-warning text-dark";
+}
+
+<!-- 1. Thẻ Hồ sơ cá nhân & Trạng thái ra sân của tôi -->
+<div class="arena-card p-3 mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <div class="d-flex align-items-center justify-content-center rounded-circle fw-bold bg-success text-white flex-shrink-0" style="width:50px;height:50px;font-size:1.05rem;">
+                @(myPlayer?.KitNumber.HasValue == true ? $"#{myPlayer.KitNumber}" : "XB")
+            </div>
+            <div class="min-w-0">
+                <span class="eyebrow text-success">HỒ SƠ CỦA TÔI TẠI @Model.Name.ToUpperInvariant()</span>
+                <div class="fw-bold fs-6 text-truncate">
+                    @(myPlayer?.FullName ?? User.Identity?.Name ?? "Thành viên đội")
+                    <span class="text-muted fw-normal small ms-1">· @(myPlayer?.Position ?? "Cầu thủ")</span>
+                </div>
+                <div class="small text-muted">
+                    Công nợ cá nhân:
+                    <strong class="@(myPersonalDebt > 0 ? "text-warning" : "text-success")">
+                        @(myPersonalDebt > 0 ? $"{myPersonalDebt:N0}đ cần nộp" : "0đ · Đã hoàn tất")
+                    </strong>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (myPlayer != null)
+            {
+                <select class="form-select form-select-sm" style="width:auto;min-width:132px;font-weight:600;" aria-label="Trạng thái ra sân cá nhân" onchange="updateMyAvailability('@Model.Id', '@myPlayer.Id', this.value)">
+                    <option value="0" selected="@(myAvail == PlayerAvailabilityStatus.Available)">Sẵn sàng ra sân</option>
+                    <option value="1" selected="@(myAvail == PlayerAvailabilityStatus.Injured)">Đang chấn thương</option>
+                    <option value="2" selected="@(myAvail == PlayerAvailabilityStatus.OnLeave)">Tạm nghỉ</option>
+                </select>
+                <a href="/cau-thu/@myPlayer.Id" class="btn btn-arena-outline btn-sm fw-semibold">
+                    <i data-lucide="id-card" class="me-1" aria-hidden="true"></i> Thẻ &amp; Hồ sơ tôi
+                </a>
+            }
+            <a asp-controller="Finance" asp-action="TeamReport" asp-route-teamId="@Model.Id" class="btn @(myPersonalDebt > 0 ? "btn-warning text-dark fw-bold" : "btn-arena-outline") btn-sm">
+                <i data-lucide="qr-code" class="me-1" aria-hidden="true"></i> @(myPersonalDebt > 0 ? "Đóng tiền (VietQR)" : "Quỹ của tôi")
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Buổi ra sân sắp tới — Báo quân 1 chạm ngay tại chỗ (không cần chuyển trang) -->
+<div class="arena-card p-3 mb-3">
+    @if (next != null)
+    {
+        var confirmedCount = next.Records.Count(r => r.Response == ResponseStatus.Attending || r.Actual == ActualStatus.Present);
+        string pitchDisplay = string.IsNullOrEmpty(next.PitchName) ? (Model.HomePitch ?? "Chưa chốt sân") : next.PitchName;
+        string detailAbsUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/Attendance/Detail/{next.Id}";
+        string zaloRsvpMsg = $"[{Model.Name.ToUpperInvariant()}] ĐIỂM DANH {next.Title} · {next.SessionDateTime:HH:mm dd/MM} · {pitchDisplay} ({confirmedCount}/{nextTargetSquad} quân): {detailAbsUrl}";
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                    <span class="eyebrow text-success">BUỔI RA SÂN SẮP TỚI</span>
+                    <span id="myHomeRsvpBadge" class="badge @myRsvpBadge">@myRsvpLabel</span>
+                    <span class="badge bg-secondary-subtle text-secondary border">@confirmedCount/@nextTargetSquad đồng đội đi</span>
+                </div>
+                <div class="fw-bold">@next.Title · <span class="text-muted fw-normal">@next.SessionDateTime.ToString("HH:mm dd/MM") · @pitchDisplay</span></div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if (myNextRecord != null && next.Status != SessionStatus.Finalized && next.Status != SessionStatus.Cancelled)
+                {
+                    <button type="button" id="btnHomeVoteAttend" class="btn @(isAttending ? "btn-success" : "btn-outline-success") btn-sm fw-bold px-3" onclick="submitHomeSelfVote('@myNextRecord.Id', 1)">
+                        <i data-lucide="check" class="me-1" aria-hidden="true"></i> Đi được
+                    </button>
+                    <button type="button" id="btnHomeVoteBusy" class="btn @(isExcused ? "btn-secondary" : "btn-outline-secondary") btn-sm fw-semibold px-3" onclick="submitHomeSelfVote('@myNextRecord.Id', 2)">
+                        <i data-lucide="x" class="me-1" aria-hidden="true"></i> Báo bận
+                    </button>
+                }
+                <a asp-controller="Attendance" asp-action="Detail" asp-route-id="@next.Id" class="btn btn-arena-outline btn-sm">Xem danh sách</a>
+                <button type="button" class="btn btn-arena-outline btn-sm js-copy-workspace-zalo" data-zalo-text="@zaloRsvpMsg" title="Copy tin nhắn điểm danh gửi Zalo">
+                    <i data-lucide="share-2" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <span class="eyebrow">LỊCH RA SÂN</span>
+                <div class="fw-bold">Đội chưa có buổi sinh hoạt sắp tới</div>
+            </div>
+            <a asp-controller="Attendance" asp-action="Sessions" asp-route-teamId="@Model.Id" class="btn btn-arena-outline btn-sm">Xem lịch sử sinh hoạt</a>
+        </div>
+    }
+</div>
+
+<!-- 3. 4 lối tắt cá nhân -->
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-3">
+        <a asp-action="Players" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+            <div class="min-w-0">
+                <div class="fw-bold small text-truncate">Đồng đội (@activePlayersCount)</div>
+                <div class="text-muted" style="font-size:11px;">Số áo &amp; Miniface</div>
+            </div>
+            <i data-lucide="users" class="text-primary flex-shrink-0" aria-hidden="true"></i>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a asp-controller="Matches" asp-action="Index" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+            <div class="min-w-0">
+                <div class="fw-bold small text-truncate">Trận đấu &amp; Tỉ số</div>
+                <div class="text-muted" style="font-size:11px;">Tỉ số · Bàn · MOTM</div>
+            </div>
+            <i data-lucide="trophy" class="text-warning flex-shrink-0" aria-hidden="true"></i>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a asp-controller="FireKeeping" asp-action="Index" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+            <div class="min-w-0">
+                <div class="fw-bold small text-truncate">Giữ Lửa &amp; Cúp</div>
+                <div class="text-muted" style="font-size:11px;">Chuyên cần tháng</div>
+            </div>
+            <i data-lucide="flame" class="text-danger flex-shrink-0" aria-hidden="true"></i>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a asp-action="Messages" asp-route-teamId="@Model.Id" class="arena-card p-3 h-100 d-flex align-items-center justify-content-between text-decoration-none">
+            <div class="min-w-0">
+                <div class="fw-bold small text-truncate">Hộp thư đội</div>
+                <div class="@(unreadMsg > 0 ? "text-danger fw-semibold" : "text-muted")" style="font-size:11px;">@(unreadMsg > 0 ? $"{unreadMsg} tin mới" : "Nhắn đồng đội")</div>
+            </div>
+            <i data-lucide="message-square" class="text-info flex-shrink-0" aria-hidden="true"></i>
+        </a>
+    </div>
+</div>
+
+<!-- 4. Thông tin chung của đội (có thể chia sẻ) & Bình chọn trong đội -->
+<div class="row g-3" id="teamPollsSection">
+    @Html.AntiForgeryToken()
+    <div class="col-lg-6">
+        <div class="arena-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small">Thông tin chung &amp; Chia sẻ CLB</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">@Model.AverageRating.ToString("0.0")★ Uy tín</span>
+            </div>
+            <p class="small text-muted mb-2">@(string.IsNullOrWhiteSpace(Model.Description) ? "CLB bóng đá phong trào gắn kết trên Xball." : Model.Description)</p>
+            <div class="small text-muted mb-3">
+                <div>Sân nhà: <strong class="text-body">@(Model.HomePitch ?? "Chưa cập nhật")</strong></div>
+                <div>Khu vực: <strong class="text-body">@(Model.ActivityArea ?? "Chưa cập nhật")</strong> · Thành viên: <strong class="text-body">@activePlayersCount cầu thủ</strong></div>
+                <div>Lãnh đội: <strong class="text-body">@(leaders.Any() ? string.Join(", ", leaders.Select(l => l.User?.FullName ?? l.User?.UserName)) : "Chưa có")</strong></div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                @if (Model.IsPublic)
+                {
+                    <a asp-action="PublicProfile" asp-route-slug="@Model.Slug" class="btn btn-arena-primary btn-sm">
+                        <i data-lucide="external-link" class="me-1" aria-hidden="true"></i> Xem trang công khai CLB
+                    </a>
+                }
+                <button type="button" class="btn btn-arena-outline btn-sm" onclick="copyPublicTeamLink('@publicUrl', this)">
+                    <i data-lucide="copy" class="me-1" aria-hidden="true"></i> Copy link CLB chia sẻ
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="arena-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small">Bình chọn nhanh trong đội</span>
+            </div>
+            <div id="teamPollsGrid">
+                @if (latestPoll == null)
+                {
+                    <div id="teamPollsEmpty" class="small text-muted">Chưa có bình chọn nào từ Ban lãnh đội.</div>
+                }
+                else
+                {
+                    int totalVotes = latestPoll.Votes.Count;
+                    Guid? myOptionId = latestPoll.Votes.FirstOrDefault(v => v.VoterUserId == currentUserId)?.OptionId;
+                    <div id="poll-card-@latestPoll.Id">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <span class="small fw-semibold">@latestPoll.Question</span>
+                            <span class="badge @(latestPoll.IsClosed ? "bg-secondary-subtle text-secondary" : "bg-success-subtle text-success")" id="poll-status-@latestPoll.Id">
+                                @(latestPoll.IsClosed ? "Đã đóng" : "Đang mở")
+                            </span>
+                        </div>
+                        <div class="d-flex flex-column gap-2" id="poll-options-@latestPoll.Id">
+                            @foreach (var opt in latestPoll.Options.OrderBy(o => o.DisplayOrder))
+                            {
+                                int cnt = latestPoll.Votes.Count(v => v.OptionId == opt.Id);
+                                int pct = totalVotes > 0 ? (int)Math.Round(cnt * 100.0 / totalVotes) : 0;
+                                bool isMine = myOptionId == opt.Id;
+                                <button type="button"
+                                        class="poll-option-btn @(isMine ? "is-mine" : "")"
+                                        @(latestPoll.IsClosed ? "disabled" : "")
+                                        onclick="voteTeamPoll('@latestPoll.Id', '@opt.Id')">
+                                    <span class="poll-option-fill" style="width: @pct%;"></span>
+                                    <span class="poll-option-content small">
+                                        <span class="fw-semibold">@opt.Label</span>
+                                        <span class="text-muted fw-bold text-nowrap">@cnt (@pct%)</span>
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                        <div class="mt-2 small text-muted">
+                            <span id="poll-total-@latestPoll.Id">@totalVotes lượt chọn</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

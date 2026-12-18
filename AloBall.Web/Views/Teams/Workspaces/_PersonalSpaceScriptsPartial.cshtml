@@ -1,0 +1,120 @@
+<script>
+    document.querySelectorAll('.js-copy-workspace-zalo').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var text = btn.getAttribute('data-zalo-text') || '';
+            if (!text) return;
+            (window.aloballCopyText ? window.aloballCopyText(text) : navigator.clipboard.writeText(text)).then(function () {
+                if (window.XballRealtime) window.XballRealtime.showToast('Đã copy tin nhắn Zalo', 'Dán vào nhóm Zalo đội để mọi người điểm danh.', { variant: 'success', delay: 2500 });
+            });
+        });
+    });
+
+    function copyPublicTeamLink(url, btn) {
+        (window.aloballCopyText ? window.aloballCopyText(url) : navigator.clipboard.writeText(url)).then(function () {
+            if (btn) {
+                const prev = btn.innerHTML;
+                btn.textContent = 'Đã copy link CLB!';
+                setTimeout(function () { btn.innerHTML = prev; }, 2000);
+            }
+        });
+    }
+
+    async function updateMyAvailability(teamId, playerId, statusVal) {
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const fd = new FormData();
+        fd.append('teamId', teamId);
+        fd.append('playerId', playerId);
+        fd.append('status', statusVal);
+        fd.append('__RequestVerificationToken', token);
+        try {
+            const resp = await fetch('/Teams/UpdatePlayerAvailability', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                if (window.XballRealtime) window.XballRealtime.showToast('Đã lưu trạng thái', json.message || 'Trạng thái ra sân của bạn đã được cập nhật.', { variant: 'success', delay: 3000 });
+            } else {
+                alert(json.message || 'Chưa lưu được trạng thái. Vui lòng thử lại.');
+            }
+        } catch (_) {
+            alert('Mất kết nối — chưa lưu được trạng thái. Vui lòng thử lại.');
+        }
+    }
+
+    async function submitHomeSelfVote(recordId, responseStatus) {
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const bAttend = document.getElementById('btnHomeVoteAttend');
+        const bBusy = document.getElementById('btnHomeVoteBusy');
+        const badge = document.getElementById('myHomeRsvpBadge');
+        if (bAttend) bAttend.disabled = true;
+        if (bBusy) bBusy.disabled = true;
+
+        const fd = new FormData();
+        fd.append('recordId', recordId);
+        fd.append('responseStatus', responseStatus);
+        fd.append('__RequestVerificationToken', token);
+        try {
+            const resp = await fetch('/Attendance/SubmitSelfVote', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                if (bAttend) {
+                    bAttend.classList.toggle('btn-success', responseStatus === 1);
+                    bAttend.classList.toggle('btn-outline-success', responseStatus !== 1);
+                }
+                if (bBusy) {
+                    bBusy.classList.toggle('btn-secondary', responseStatus === 2);
+                    bBusy.classList.toggle('btn-outline-secondary', responseStatus !== 2);
+                }
+                if (badge) {
+                    badge.className = 'badge ' + (responseStatus === 1 ? 'bg-success text-white' : 'bg-secondary text-white');
+                    badge.textContent = responseStatus === 1 ? 'Bạn đã báo: Đi được' : 'Bạn đã báo: Báo bận';
+                }
+                if (window.XballRealtime) window.XballRealtime.showToast('Đã ghi nhận báo quân', responseStatus === 1 ? 'Bạn đã xác nhận Đi được.' : 'Bạn đã xác nhận Báo bận.', { variant: 'success', delay: 3000 });
+            } else {
+                alert(json.message || 'Chưa ghi nhận được báo quân. Vui lòng thử lại.');
+            }
+        } catch (_) {
+            alert('Mất kết nối — chưa ghi nhận được báo quân. Vui lòng thử lại.');
+        } finally {
+            if (bAttend) bAttend.disabled = false;
+            if (bBusy) bBusy.disabled = false;
+        }
+    }
+
+    async function voteTeamPoll(pollId, optionId) {
+        const token = document.querySelector('#teamPollsSection input[name="__RequestVerificationToken"]')?.value || '';
+        const fd = new FormData();
+        fd.append('pollId', pollId);
+        fd.append('optionId', optionId);
+        fd.append('__RequestVerificationToken', token);
+        try {
+            const resp = await fetch('/Teams/VoteTeamPoll', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success) {
+                const container = document.getElementById('poll-options-' + pollId);
+                if (container && Array.isArray(json.options)) {
+                    container.innerHTML = json.options.map(o => `
+                        <button type="button" class="poll-option-btn ${o.id === json.myOptionId ? 'is-mine' : ''}" onclick="voteTeamPoll('${pollId}', '${o.id}')">
+                            <span class="poll-option-fill" style="width: ${o.percent}%;"></span>
+                            <span class="poll-option-content small">
+                                <span class="fw-semibold">${o.label}</span>
+                                <span class="text-muted fw-bold text-nowrap">${o.votes} (${o.percent}%)</span>
+                            </span>
+                        </button>`).join('');
+                }
+                const totEl = document.getElementById('poll-total-' + pollId);
+                if (totEl) totEl.textContent = (json.totalVotes || 0) + ' lượt chọn';
+            }
+        } catch (_) { }
+    }
+</script>

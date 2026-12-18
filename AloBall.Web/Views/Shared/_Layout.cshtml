@@ -13,8 +13,29 @@
     var isAuthenticated = !string.IsNullOrEmpty(currentUserId);
     var canCreateTeam = !isAuthenticated || accountRole is AloBall.Web.Security.AdminRoles.Admin or AloBall.Web.Security.AdminRoles.TeamLeader;
     var isPlayerOnlyAccount = isAuthenticated && accountRole == AloBall.Web.Security.AdminRoles.Player;
-    var hasAnyTeamMembership = !isPlayerOnlyAccount || await LayoutDb.TeamMembers.AsNoTracking().AnyAsync(m => m.UserId == currentUserId);
-    var hasAnyTreasurerRole = !isPlayerOnlyAccount || await LayoutDb.TeamMembers.AsNoTracking().AnyAsync(m => m.UserId == currentUserId && m.Role == AloBall.Web.Data.Entities.TeamRole.Treasurer);
+    var myMemberships = isAuthenticated
+        ? await LayoutDb.TeamMembers.AsNoTracking()
+            .Where(m => m.UserId == currentUserId)
+            .Select(m => new { m.TeamId, m.Role })
+            .ToListAsync()
+        : new();
+    var primaryTeamId = myMemberships.FirstOrDefault()?.TeamId;
+    var hasAnyTeamMembership = !isPlayerOnlyAccount || myMemberships.Count > 0;
+    var hasAnyTreasurerRole = !isPlayerOnlyAccount || myMemberships.Any(m => m.Role == AloBall.Web.Data.Entities.TeamRole.Treasurer);
+    var hasAnyStatisticianRole = isPlayerOnlyAccount && myMemberships.Any(m => m.Role == AloBall.Web.Data.Entities.TeamRole.Statistician);
+    string? sidebarPartial = !isAuthenticated
+        ? null
+        : canCreateTeam
+            ? "~/Views/Shared/Sidebars/_SidebarLeader.cshtml"
+            : !hasAnyTeamMembership
+                ? "~/Views/Shared/Sidebars/_SidebarFreePlayer.cshtml"
+                : hasAnyTreasurerRole
+                    ? "~/Views/Shared/Sidebars/_SidebarTreasurer.cshtml"
+                    : hasAnyStatisticianRole
+                        ? "~/Views/Shared/Sidebars/_SidebarStatistician.cshtml"
+                        : "~/Views/Shared/Sidebars/_SidebarPlayer.cshtml";
+    ViewData["SidebarSection"] = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Home";
+    ViewData["PrimaryTeamId"] = primaryTeamId;
     var accountRoleTitle = accountRole != null ? AloBall.Web.Security.AdminRoles.GetVietnameseTitle(accountRole) : string.Empty;
     var section = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Home";
     var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
@@ -62,6 +83,12 @@
             <span>X<span class="brand-light">BALL</span><small>THE FOOTBALL CLUBHOUSE</small></span>
         </a>
         <button class="sidebar-close" type="button" aria-label="Đóng menu"><i data-lucide="x" aria-hidden="true"></i></button>
+        @if (!string.IsNullOrEmpty(sidebarPartial))
+        {
+            @await Html.PartialAsync(sidebarPartial)
+        }
+        else
+        {
         <div class="sidebar-label">SÂN CHƠI CỦA BẠN</div>
         <nav class="primary-nav primary-nav--tiered" aria-label="Menu ứng dụng">
             <div class="nav-group @(isClubGroup ? "has-active" : "")" data-nav-group="club">
@@ -201,6 +228,7 @@
                 </a>
             }
         </div>
+        }
 
         @if (User.Identity?.IsAuthenticated != true)
         {

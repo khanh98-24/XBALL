@@ -1,0 +1,31 @@
+@{
+    var section = ViewData["SidebarSection"] as string ?? "Home";
+}
+<div class="px-2 mb-2">
+    <span class="badge w-100 py-1.5 text-start d-inline-flex align-items-center gap-1.5" style="background: rgba(16,185,129,0.14); color: #34D399; border: 1px solid rgba(16,185,129,0.3);">
+        <i data-lucide="sparkles" aria-hidden="true"></i> CẦU THỦ TỰ DO
+    </span>
+</div>
+<div class="sidebar-label">SÂN CHƠI CỦA BẠN</div>
+<nav class="primary-nav d-flex flex-column gap-1 mb-3" aria-label="Menu Cầu thủ tự do">
+    <a class="nav-sublink @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index">
+        <i data-lucide="user-plus" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Chợ đá ké</strong><small>Nhận kèo đá lẻ gần khu vực</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Teams" ? "active" : "")" asp-controller="Teams" asp-action="Index">
+        <i data-lucide="key" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Vào đội bằng mã mời</strong><small>Dán mã mời từ Lãnh đội</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Account" ? "active" : "")" asp-controller="Account" asp-action="Profile">
+        <i data-lucide="id-card" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Hồ sơ &amp; Thẻ cầu thủ</strong><small>Vị trí, số áo &amp; Miniface</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Home" ? "active" : "")" asp-controller="Home" asp-action="Explore">
+        <i data-lucide="compass" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Khám phá sân chơi</strong><small>CLB nổi bật &amp; lịch đấu</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Leaderboard" ? "active" : "")" asp-controller="Leaderboard" asp-action="Index">
+        <i data-lucide="trophy" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Bảng xếp hạng Sao</strong><small>Xball Stars toàn sàn</small></span>
+    </a>
+</nav>

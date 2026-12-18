@@ -28,14 +28,20 @@ public class ProTeamManagementTests
         }
 
         using var memberClient = app.Client("member");
-        var idxHtml = await memberClient.GetStringAsync("/Teams");
+        var idxHtml = WebUtility.HtmlDecode(await memberClient.GetStringAsync("/Teams"));
         Assert.DoesNotContain(">Tạo đội mới", idxHtml);
-        Assert.Contains("Quản lý đội", idxHtml);
+        Assert.Contains("Phòng thay đồ của tôi", idxHtml);
+        Assert.DoesNotContain(">Quản lý đội", idxHtml);
 
-        var wsHtml = await memberClient.GetStringAsync($"/Teams/Dashboard/{app.TeamA}");
-        Assert.Contains("teamHubPanelManage", wsHtml);
-        Assert.Contains("teamHubPanelInfo", wsHtml);
-        Assert.Contains("Bình chọn nhanh trong đội", wsHtml);
+        var memberWsHtml = WebUtility.HtmlDecode(await memberClient.GetStringAsync($"/Teams/Dashboard/{app.TeamA}"));
+        Assert.Contains("playerLockerRoot", memberWsHtml);
+        Assert.DoesNotContain("teamHubPanelManage", memberWsHtml);
+        Assert.Contains("Bình chọn nhanh trong đội", memberWsHtml);
+
+        using var ownerClient = app.Client("owner");
+        var ownerWsHtml = WebUtility.HtmlDecode(await ownerClient.GetStringAsync($"/Teams/Dashboard/{app.TeamA}"));
+        Assert.Contains("teamHubPanelManage", ownerWsHtml);
+        Assert.Contains("teamHubPanelInfo", ownerWsHtml);
     }
 
     [Fact]

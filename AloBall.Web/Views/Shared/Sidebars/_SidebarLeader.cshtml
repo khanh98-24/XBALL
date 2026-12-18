@@ -1,0 +1,60 @@
+@{
+    var section = ViewData["SidebarSection"] as string ?? "Home";
+    Guid? primaryTeamId = ViewData["PrimaryTeamId"] as Guid?;
+    var myTeamUrl = primaryTeamId.HasValue ? $"/Teams/Dashboard/{primaryTeamId.Value}" : "/Teams";
+}
+<div class="px-2 mb-2">
+    <span class="badge w-100 py-1.5 text-start d-inline-flex align-items-center gap-1.5" style="background: rgba(16,185,129,0.14); color: #10B981; border: 1px solid rgba(16,185,129,0.3);">
+        <i data-lucide="shield-check" aria-hidden="true"></i> KHÔNG GIAN LÃNH ĐỘI
+    </span>
+</div>
+<div class="sidebar-label">ĐIỀU HÀNH CLB</div>
+<nav class="primary-nav d-flex flex-column gap-1 mb-3" aria-label="Menu Lãnh đội">
+    <a class="nav-sublink @(section is "Teams" or "Attendance" or "Matches" or "FireKeeping" or "Sheets" ? "active" : "")" href="@myTeamUrl">
+        <i data-lucide="layout-grid" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Điều hành đội bóng</strong><small>Điểm danh · Cầu thủ · Quỹ · Tỉ số</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Matchmaking" ? "active" : "")" asp-controller="Matchmaking" asp-action="Index">
+        <i data-lucide="swords" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Tìm đối giao lưu</strong><small>Bắt đối cân trình &amp; lọc gu đá</small></span>
+    </a>
+    <a class="nav-sublink @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index">
+        <i data-lucide="user-plus" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Gọi người đá bù (SOS)</strong><small>Mượn cầu thủ &amp; đá ké</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Tournaments" ? "active" : "")" asp-controller="Tournaments" asp-action="Index">
+        <i data-lucide="git-fork" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Giải đấu Phủi Mini</strong><small>Tạo giải League/Cup</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Contact" ? "active" : "")" asp-controller="Contact" asp-action="Index">
+        <i data-lucide="map-pin" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Đặt sân &amp; Trọng tài</strong><small>Bản đồ 63 tỉnh &amp; điều phối</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Concierge" ? "active" : "")" asp-controller="Concierge" asp-action="Index">
+        <i data-lucide="layers" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Thi đấu trọn gói</strong><small>Ghép đối + sân + trọng tài</small></span>
+    </a>
+    <a class="nav-sublink @(section == "Home" ? "active" : "")" asp-controller="Home" asp-action="Explore">
+        <i data-lucide="compass" aria-hidden="true"></i>
+        <span class="nav-subcopy"><strong>Khám phá &amp; BXH Sao</strong><small>Tin sân cỏ toàn hệ thống</small></span>
+    </a>
+</nav>
+<div class="sidebar-label sidebar-label--sub">TRUY CẬP NHANH</div>
+<div class="sidebar-quick" aria-label="Lối tắt Lãnh đội">
+    <a class="sidebar-quick-tile" href="@(primaryTeamId.HasValue ? $"/Teams/Dashboard/{primaryTeamId.Value}?tab=me" : "/Teams")">
+        <span>Cá nhân tôi</span>
+        <span class="tile-arrow" aria-hidden="true">↗</span>
+    </a>
+    <button type="button" class="sidebar-quick-tile border-0" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal">
+        <span>Chia VietQR</span>
+        <span class="tile-arrow" aria-hidden="true">↗</span>
+    </button>
+    <a class="sidebar-quick-tile" asp-controller="PartnerPortal" asp-action="Index">
+        <span>Flash Deals</span>
+        <em class="tile-hot" aria-hidden="true"></em>
+    </a>
+    <a class="sidebar-quick-tile" asp-controller="Leaderboard" asp-action="Index">
+        <span>BXH Sao</span>
+        <span class="tile-arrow" aria-hidden="true">↗</span>
+    </a>
+</div>

@@ -12,30 +12,42 @@
     bool canCreateTeam = ViewBag.CanCreateTeam as bool? ?? true;
     var zaloCalendarSummary = PersonalScheduleItemDto.BuildZaloSummary(personalSchedule);
     var membershipsList = Model.ToList();
+    bool isFreePlayer = !membershipsList.Any();
 }
 
 <div class="page-heading">
     <div>
-        <span class="heading-index">MY CLUBHOUSE / 02</span>
-        <h1>Những người cùng sân.</h1>
-        <p>Chọn đội để quản lý, theo dõi lịch thi đấu nhiều đội và chia tiền sân VietQR trong 1 chạm.</p>
+        <span class="heading-index">@(isFreePlayer ? "CẦU THỦ TỰ DO / FREE PLAYER" : "MY CLUBHOUSE / 02")</span>
+        <h1>@(isFreePlayer ? "Chưa vào đội nào? Ra sân ngay tối nay." : "Những người cùng sân.")</h1>
+        <p>@(isFreePlayer
+            ? "Dán mã mời từ Đội trưởng để vào CLB, hoặc nhận kèo đá ké tích XB Coin uy tín ngay không cần lập đội."
+            : "Chọn đội để vào đúng không gian theo vai trò của bạn và theo dõi lịch thi đấu cá nhân.")</p>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-        <button type="button" class="btn btn-arena-outline" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal">
-            <i data-lucide="qr-code" class="text-success" aria-hidden="true"></i> Chia tiền VietQR
-        </button>
-        <button type="button" class="btn btn-arena-outline" data-bs-toggle="collapse" data-bs-target="#joinByInviteCollapse" aria-expanded="false">
-            <i data-lucide="key" aria-hidden="true"></i> Vào đội bằng mã mời
-        </button>
+        @if (!isFreePlayer)
+        {
+            <button type="button" class="btn btn-arena-outline" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal">
+                <i data-lucide="qr-code" class="text-success" aria-hidden="true"></i> Chia tiền VietQR
+            </button>
+            <button type="button" class="btn btn-arena-outline" data-bs-toggle="collapse" data-bs-target="#joinByInviteCollapse" aria-expanded="false">
+                <i data-lucide="key" aria-hidden="true"></i> Vào đội bằng mã mời
+            </button>
+        }
+        else
+        {
+            <a asp-controller="LoanMarket" asp-action="Index" class="btn btn-arena-primary">
+                <i data-lucide="user-plus" aria-hidden="true"></i> Tìm kèo đá ké ngay
+            </a>
+        }
         @if (canCreateTeam)
         {
-            <a asp-action="Create" class="btn btn-arena-primary">Tạo đội mới <i data-lucide="plus" aria-hidden="true"></i></a>
+            <a asp-action="Create" class="btn @(isFreePlayer ? "btn-arena-outline" : "btn-arena-primary")">Tạo đội mới <i data-lucide="plus" aria-hidden="true"></i></a>
         }
     </div>
 </div>
 
-<!-- Spond / TeamSnap Style Join-by-Invite-Code Quick Bar -->
-<div class="collapse mb-4" id="joinByInviteCollapse">
+<!-- Spond / TeamSnap Style Join-by-Invite-Code Quick Bar (mở sẵn cho Cầu thủ tự do) -->
+<div class="collapse @(isFreePlayer ? "show" : "") mb-4" id="joinByInviteCollapse">
     <div class="arena-card p-3 p-md-4 join-invite-panel">
         <form asp-action="JoinByInviteCode" method="post" class="row g-2 align-items-end">
             @Html.AntiForgeryToken()
@@ -148,7 +160,21 @@ else
         {
             var team = membership.Team;
             var isMgr = membership.Role == TeamRole.Owner || membership.Role == TeamRole.Manager;
-            var role = membership.Role == TeamRole.Owner ? "Chủ đội" : membership.Role == TeamRole.Manager ? "Lãnh đội" : "Thành viên";
+            var role = membership.Role switch
+            {
+                TeamRole.Owner => "Chủ đội",
+                TeamRole.Manager => "Lãnh đội",
+                TeamRole.Treasurer => "Thủ quỹ",
+                TeamRole.Statistician => "Thống kê",
+                _ => "Cầu thủ"
+            };
+            var primaryCta = membership.Role switch
+            {
+                TeamRole.Owner or TeamRole.Manager => "Quản lý đội",
+                TeamRole.Treasurer => "Phòng Tài chính",
+                TeamRole.Statistician => "Phòng Thống kê",
+                _ => "Phòng thay đồ của tôi"
+            };
             int squadCount = playerCounts.GetValueOrDefault(team.Id, 0);
             nextSessions.TryGetValue(team.Id, out var nextSession);
             int challenges = pendingChallenges.GetValueOrDefault(team.Id, 0);
@@ -204,12 +230,15 @@ else
                         </div>
                     </div>
                     <div class="team-pass-actions">
-                        <a asp-action="Dashboard" asp-route-id="@team.Id" asp-route-tab="manage" class="btn btn-arena-primary flex-grow-1">
-                            Quản lý đội <i data-lucide="arrow-right" aria-hidden="true"></i>
+                        <a asp-action="Dashboard" asp-route-id="@team.Id" class="btn btn-arena-primary flex-grow-1">
+                            @primaryCta <i data-lucide="arrow-right" aria-hidden="true"></i>
                         </a>
-                        <a asp-action="Dashboard" asp-route-id="@team.Id" asp-route-tab="info" class="btn btn-arena-outline" title="Thông tin &amp; Hồ sơ CLB">
-                            <i data-lucide="sliders-horizontal" aria-hidden="true"></i> <span class="d-none d-sm-inline">Thông tin</span>
-                        </a>
+                        @if (isMgr)
+                        {
+                            <a asp-action="Dashboard" asp-route-id="@team.Id" asp-route-tab="info" class="btn btn-arena-outline" title="Thông tin &amp; Hồ sơ CLB">
+                                <i data-lucide="sliders-horizontal" aria-hidden="true"></i> <span class="d-none d-sm-inline">Thông tin</span>
+                            </a>
+                        }
                         @if (nextSession != null)
                         {
                             <a asp-controller="Attendance" asp-action="Detail" asp-route-id="@nextSession.Id" class="btn btn-arena-outline" title="Điểm danh 1 chạm buổi gần nhất">

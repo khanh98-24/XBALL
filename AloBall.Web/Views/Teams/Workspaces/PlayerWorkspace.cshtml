@@ -1,0 +1,32 @@
+@model AloBall.Web.Data.Entities.Team
+@{
+    ViewData["Title"] = $"Phòng Thay Đồ Cá Nhân · {Model.Name}";
+}
+
+<div id="playerLockerRoot" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-3 min-w-0">
+        <div class="club-logo flex-shrink-0" style="width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid rgba(255,255,255,0.2);">
+            @if (!string.IsNullOrEmpty(Model.LogoUrl))
+            {
+                <img src="@Model.LogoUrl" alt="@Model.Name" style="width:100%;height:100%;object-fit:cover;" />
+            }
+            else
+            {
+                <span class="fw-bold text-dark">@Model.Name[..Math.Min(2, Model.Name.Length)]</span>
+            }
+        </div>
+        <div class="min-w-0">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h1 class="h4 fw-bold mb-0 text-truncate">@Model.Name</h1>
+                <span class="badge bg-secondary-subtle text-secondary border">Cầu thủ</span>
+            </div>
+            <div class="small text-muted">Không gian cá nhân của bạn · Báo quân, thẻ cầu thủ &amp; thông tin đội</div>
+        </div>
+    </div>
+</div>
+
+@await Html.PartialAsync("~/Views/Teams/Workspaces/_PersonalPlayerSpacePartial.cshtml", Model)
+
+@section Scripts {
+    @await Html.PartialAsync("~/Views/Teams/Workspaces/_PersonalSpaceScriptsPartial.cshtml")
+}

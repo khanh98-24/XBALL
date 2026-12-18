@@ -1,0 +1,65 @@
+@model AloBall.Web.Data.Entities.Team
+@using AloBall.Web.Data.Entities
+@{
+    ViewData["Title"] = $"Phòng Thống Kê · {Model.Name}";
+    var upcoming = ViewBag.UpcomingSessions as List<AttendanceSession> ?? new();
+    var next = upcoming.FirstOrDefault();
+    int nextAttendingCount = ViewBag.NextSessionAttendingCount as int? ?? 0;
+    int nextTargetSquad = ViewBag.NextSessionTargetSquad as int? ?? 14;
+    int nextUnvotedCount = ViewBag.NextSessionUnvotedCount as int? ?? 0;
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h1 class="h4 fw-bold mb-0">@Model.Name</h1>
+            <span class="badge bg-info text-dark">Phòng Chuyên môn · Thống kê</span>
+        </div>
+        <div class="small text-muted">Chốt điểm danh sân, nhập tỉ số/ghi bàn, Giữ Lửa &amp; không gian cá nhân của bạn</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Attendance" asp-action="Sessions" asp-route-teamId="@Model.Id" class="btn btn-info text-dark btn-sm fw-bold">
+            <i data-lucide="calendar-plus" class="me-1" aria-hidden="true"></i> Quản lý Lịch &amp; Điểm danh
+        </a>
+        <a asp-controller="Matches" asp-action="Index" asp-route-teamId="@Model.Id" class="btn btn-arena-outline btn-sm">
+            <i data-lucide="activity" class="me-1" aria-hidden="true"></i> Trận đấu &amp; Tỉ số
+        </a>
+    </div>
+</div>
+
+<!-- Khối Chuyên trách Thống kê (Sky Accent) -->
+<div class="arena-card p-3 mb-3" style="border-left: 4px solid #0EA5E9;">
+    <div class="row g-3 align-items-center">
+        <div class="col-md-5">
+            <div class="small text-muted">Buổi cần chốt điểm danh gần nhất</div>
+            @if (next != null)
+            {
+                <div class="fw-bold">@next.Title · @next.SessionDateTime.ToString("HH:mm dd/MM")</div>
+                <div class="small text-muted">@nextAttendingCount/@nextTargetSquad quân đi · <strong class="text-warning">@nextUnvotedCount chưa báo</strong></div>
+            }
+            else
+            {
+                <div class="fw-bold">Chưa có buổi sinh hoạt sắp tới</div>
+                <div class="small text-muted">Bấm tạo lịch hoặc lặp buổi tuần trước trong 1 chạm</div>
+            }
+        </div>
+        <div class="col-md-7 d-flex flex-wrap justify-content-md-end gap-2">
+            @if (next != null)
+            {
+                <a asp-controller="Attendance" asp-action="Detail" asp-route-id="@next.Id" class="btn btn-arena-primary btn-sm fw-bold">
+                    <i data-lucide="user-check" class="me-1" aria-hidden="true"></i> Chốt điểm danh &amp; Thúc giục
+                </a>
+            }
+            <a asp-controller="FireKeeping" asp-action="Index" asp-route-teamId="@Model.Id" class="btn btn-arena-outline btn-sm">
+                <i data-lucide="flame" class="me-1" aria-hidden="true"></i> Bảng Giữ Lửa
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="small text-uppercase fw-bold text-muted mb-2">Không gian cá nhân của bạn trong đội</div>
+@await Html.PartialAsync("~/Views/Teams/Workspaces/_PersonalPlayerSpacePartial.cshtml", Model)
+
+@section Scripts {
+    @await Html.PartialAsync("~/Views/Teams/Workspaces/_PersonalSpaceScriptsPartial.cshtml")
+}

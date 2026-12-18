@@ -998,8 +998,9 @@ public partial class TeamsController : Controller
         if (team == null) return NotFound();
 
         var role = await _auth.GetUserRoleInTeamAsync(id, user.Id);
+        bool isManager = await _auth.HasManagerAccessAsync(id, user.Id);
         ViewBag.UserRole = role;
-        ViewBag.IsManager = await _auth.HasManagerAccessAsync(id, user.Id);
+        ViewBag.IsManager = isManager;
         ViewBag.IsOwner = await _auth.IsOwnerAsync(id, user.Id);
         ViewBag.CurrentUserId = user.Id;
         ViewBag.ActiveTab = string.Equals(tab, "info", StringComparison.OrdinalIgnoreCase)
@@ -1126,7 +1127,16 @@ public partial class TeamsController : Controller
         }
         ViewBag.MyPersonalDebt = myPersonalDebt;
 
-        return View("Workspace", team);
+        if (isManager)
+            return View("Workspace", team);
+
+        if (role == TeamRole.Treasurer)
+            return View("~/Views/Teams/Workspaces/TreasurerWorkspace.cshtml", team);
+
+        if (role == TeamRole.Statistician)
+            return View("~/Views/Teams/Workspaces/StatisticianWorkspace.cshtml", team);
+
+        return View("~/Views/Teams/Workspaces/PlayerWorkspace.cshtml", team);
     }
 
     // 4. Quản lý danh sách cầu thủ nội bộ
