@@ -124,8 +124,18 @@ public partial class TeamsController
                 poll = snapshot
             };
 
-            // Phát trực tiếp tới SignalR TeamGroup (mọi tab đang mở đội này nhận tức thì < 100ms)
+            // Phát đồng thời tới SignalR TeamGroup và danh sách User của đội để đảm bảo 100% thành viên nhận tức thì
             await hub.Clients.Group(MatchScoreHub.TeamGroup(poll.TeamId)).SendAsync("TeamPollUpdated", payload);
+
+            var memberIds = await _db.TeamMembers.AsNoTracking()
+                .Where(tm => tm.TeamId == poll.TeamId)
+                .Select(tm => tm.UserId)
+                .Distinct()
+                .ToListAsync();
+            if (memberIds.Any())
+            {
+                await hub.Clients.Users(memberIds).SendAsync("TeamPollUpdated", payload);
+            }
         }
         catch { }
     }

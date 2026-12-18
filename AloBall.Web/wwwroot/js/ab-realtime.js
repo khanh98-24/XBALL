@@ -125,6 +125,7 @@
 
         connection.onreconnected(() => {
             rejoinAll();
+            listeners.TeamPollUpdated.forEach((fn) => { try { fn({ eventType: 'reconnected' }); } catch (_) { } });
         });
 
         connection.onclose(() => {
@@ -173,6 +174,9 @@
     window.AloBallRealtime = {
         showToast,
         start,
+        isConnected() {
+            return !!(connection && window.signalR && connection.state === window.signalR.HubConnectionState.Connected);
+        },
         on(eventName, handler) {
             if (listeners[eventName]) listeners[eventName].push(handler);
         },

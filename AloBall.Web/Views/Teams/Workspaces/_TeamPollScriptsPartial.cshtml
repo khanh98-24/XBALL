@@ -6,6 +6,15 @@
 
     const pollState = new Map();
     const joinedTeamSet = new Set();
+    const lastRenderedSigByTeam = new Map();
+    const lastToastKeyByPoll = new Map();
+    const bc = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('xball-team-poll-sync') : null;
+
+    function computePollSignature(p) {
+        if (!p) return '';
+        const opts = (p.options || []).map(o => `${o.id}:${o.label}:${o.votes}:${o.pct}:${(o.voters || []).join('|')}`).join(';');
+        return `${p.pollId}|${p.isClosed ? 1 : 0}|${p.totalVotes}|${p.totalVoters}|${opts}`;
+    }
 
     function escHtml(s) {
         return String(s || '').replace(/[&<>"']/g, function (m) {
@@ -176,11 +185,30 @@
 
     function renderPollForTeam(teamId, poll, preserveMine) {
         if (!poll) return;
+        const tidLower = String(teamId || poll.teamId || '').toLowerCase();
         const st = getOrInitState(poll, preserveMine);
-        document.querySelectorAll(`.js-zalo-poll-host[data-team-id="${teamId}"]`).forEach(function (host) {
+        lastRenderedSigByTeam.set(tidLower, computePollSignature(poll));
+
+        document.querySelectorAll('.js-zalo-poll-host').forEach(function (host) {
+            if ((host.getAttribute('data-team-id') || '').toLowerCase() !== tidLower) return;
             const isManager = host.getAttribute('data-is-manager') === 'true';
             const body = host.querySelector('.js-zalo-poll-body');
-            if (body) body.innerHTML = buildPollHtml(st, isManager);
+            if (!body) return;
+
+            // Giữ nguyên nội dung đang gõ trong ô "+ Thêm phương án mới..." nếu có cập nhật real-time đến
+            const activeInput = body.querySelector('.js-poll-add-opt-input');
+            const savedVal = activeInput ? activeInput.value : '';
+            const wasFocused = activeInput && document.activeElement === activeInput;
+
+            body.innerHTML = buildPollHtml(st, isManager);
+
+            if (savedVal) {
+                const newInput = body.querySelector('.js-poll-add-opt-input');
+                if (newInput) {
+                    newInput.value = savedVal;
+                    if (wasFocused) newInput.focus();
+                }
+            }
         });
     }
 
@@ -199,9 +227,19 @@
             });
             const json = await resp.json().catch(() => ({}));
             if (resp.ok && json.success && json.poll) {
-                renderPollForTeam(teamId, json.poll, false);
+                const tidLower = String(teamId).toLowerCase();
+                const sig = computePollSignature(json.poll);
+                if (lastRenderedSigByTeam.get(tidLower) !== sig) {
+                    renderPollForTeam(teamId, json.poll, false);
+                }
             }
         } catch (_) { }
+    }
+
+    function notifyOtherLocalTabs(teamId, eventType, poll) {
+        if (bc && poll) {
+            try { bc.postMessage({ teamId, eventType, poll }); } catch (_) { }
+        }
     }
 
     window.XballPoll = {
@@ -295,6 +333,7 @@
                     updated.isEditing = false;
                     updated.draftOptionIds = updated.myOptionIds.slice();
                     renderPollForTeam(json.poll.teamId, json.poll, false);
+                    notifyOtherLocalTabs(json.poll.teamId, 'voted', json.poll);
                     if (window.XballRealtime) {
                         window.XballRealtime.showToast('Đã bình chọn', json.message || 'Đã ghi nhận lựa chọn của bạn!', { variant: 'success', delay: 3000 });
                     }
@@ -328,6 +367,7 @@
                     updated.isEditing = true;
                     updated.draftOptionIds = [];
                     renderPollForTeam(json.poll.teamId, json.poll, false);
+                    notifyOtherLocalTabs(json.poll.teamId, 'unvoted', json.poll);
                     if (window.XballRealtime) {
                         window.XballRealtime.showToast('Đã bỏ bình chọn', json.message || 'Lựa chọn của bạn đã được rút lại.', { variant: 'dark', delay: 3000 });
                     }
@@ -363,6 +403,7 @@
                 const json = await resp.json().catch(() => ({}));
                 if (resp.ok && json.success && json.poll) {
                     renderPollForTeam(json.poll.teamId, json.poll, false);
+                    notifyOtherLocalTabs(json.poll.teamId, 'option_added', json.poll);
                     if (window.XballRealtime) {
                         window.XballRealtime.showToast('Đã thêm phương án', json.message || 'Phương án mới đã hiển thị tới cả đội.', { variant: 'success', delay: 3000 });
                     }
@@ -390,6 +431,7 @@
                 const json = await resp.json().catch(() => ({}));
                 if (resp.ok && json.success && json.poll) {
                     renderPollForTeam(json.poll.teamId, json.poll, false);
+                    notifyOtherLocalTabs(json.poll.teamId, 'closed', json.poll);
                     if (window.XballRealtime) {
                         window.XballRealtime.showToast('Đã đóng bình chọn', 'Kết quả bình chọn đã được chốt.', { variant: 'dark', delay: 3000 });
                     }
@@ -402,17 +444,32 @@
         },
 
         applyRealtimeUpdate(payload) {
-            if (!payload || !payload.poll || !payload.poll.teamId) return;
+            if (!payload) return;
+            if (payload.eventType === 'reconnected') {
+                joinedTeamSet.forEach(function (tid) { refreshLatestPoll(tid); });
+                return;
+            }
+            if (!payload.poll || !payload.poll.teamId) return;
             const p = payload.poll;
+            const tidLower = String(p.teamId).toLowerCase();
+            const sig = computePollSignature(p);
+            const isDuplicate = lastRenderedSigByTeam.get(tidLower) === sig;
             const preserveMine = payload.eventType !== 'created';
-            renderPollForTeam(p.teamId, p, preserveMine);
-            if (window.XballRealtime && payload.actorName) {
+            if (!isDuplicate) {
+                renderPollForTeam(p.teamId, p, preserveMine);
+            }
+            // Tránh hiện trùng toast khi nhận đồng thời từ TeamGroup và User
+            const toastKey = `${payload.eventType}|${payload.sentAtIso || sig}`;
+            if (window.XballRealtime && payload.actorName && lastToastKeyByPoll.get(p.pollId) !== toastKey) {
+                lastToastKeyByPoll.set(p.pollId, toastKey);
                 if (payload.eventType === 'voted') {
                     window.XballRealtime.showToast('Cập nhật bình chọn', `${payload.actorName} vừa bình chọn trong "${p.question}"`, { variant: 'dark', delay: 2600 });
                 } else if (payload.eventType === 'unvoted') {
                     window.XballRealtime.showToast('Cập nhật bình chọn', `${payload.actorName} vừa bỏ bình chọn trong "${p.question}"`, { variant: 'dark', delay: 2600 });
                 } else if (payload.eventType === 'option_added') {
                     window.XballRealtime.showToast('Phương án mới', `${payload.actorName} vừa thêm phương án vào "${p.question}"`, { variant: 'dark', delay: 2600 });
+                } else if (payload.eventType === 'closed') {
+                    window.XballRealtime.showToast('Đã đóng bình chọn', `${payload.actorName} đã đóng "${p.question}"`, { variant: 'dark', delay: 2600 });
                 }
             }
         },
@@ -466,12 +523,33 @@
             });
         }
 
-        // Đồng bộ lại ngay khi người dùng quay lại tab (phòng trường hợp trình duyệt tạm ngủ WebSocket)
+        // Nhận đồng bộ tức thì giữa các tab cùng trình duyệt
+        if (bc) {
+            bc.onmessage = function (ev) {
+                const msg = ev.data;
+                if (msg && msg.poll && msg.teamId) {
+                    renderPollForTeam(msg.teamId, msg.poll, msg.eventType !== 'created');
+                }
+            };
+        }
+
+        // Đồng bộ lại ngay khi người dùng quay lại tab
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'visible') {
                 joinedTeamSet.forEach(function (tid) { refreshLatestPoll(tid); });
             }
         });
+
+        // Fallback tự đồng bộ nhẹ mỗi 2.5 giây nếu SignalR chưa kết nối (và 12 giây kiểm tra đối chiếu khi đang mở tab)
+        let tickCount = 0;
+        setInterval(function () {
+            if (document.visibilityState !== 'visible' || joinedTeamSet.size === 0) return;
+            tickCount++;
+            const connected = rt && typeof rt.isConnected === 'function' && rt.isConnected();
+            if (!connected || tickCount % 5 === 0) {
+                joinedTeamSet.forEach(function (tid) { refreshLatestPoll(tid); });
+            }
+        }, 2500);
     }
 
     if (document.readyState === 'loading') {
