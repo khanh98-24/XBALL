@@ -1,14 +1,23 @@
 @model Guid
+@inject AloBall.Web.Services.ITeamAuthorizationService TeamAuth
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     int unreadMsg = ViewBag.UnreadMessagesCount as int? ?? 0;
     int pendingFinance = ViewBag.PendingFinanceCount as int? ?? 0;
     int upcomingSessions = ViewBag.UpcomingSessionsCount as int? ?? 0;
+    var navUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    bool navIsManager = !string.IsNullOrEmpty(navUserId) && await TeamAuth.HasManagerAccessAsync(Model, navUserId);
+    bool navIsFinance = !string.IsNullOrEmpty(navUserId) && await TeamAuth.HasFinanceAccessAsync(Model, navUserId);
+    bool navIsStats = !string.IsNullOrEmpty(navUserId) && await TeamAuth.HasStatsAccessAsync(Model, navUserId);
+    string hubTabLabel = navIsManager ? "Quản lý đội" : navIsFinance ? "Tổng quan & Quỹ" : navIsStats ? "Tổng quan & Lịch" : "Không gian đội";
 }
 <nav class="club-nav club-nav-scroll" aria-label="Quản lý đội bóng">
-    <a class="@(controller == "Teams" && action == "Dashboard" && !string.Equals(Context.Request.Query["tab"], "info", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-controller="Teams" asp-action="Dashboard" asp-route-id="@Model" asp-route-tab="manage"><i data-lucide="layout-grid" aria-hidden="true"></i> Quản lý đội</a>
-    <a class="@((controller == "Teams" && action == "Dashboard" && string.Equals(Context.Request.Query["tab"], "info", StringComparison.OrdinalIgnoreCase)) || (controller == "Teams" && action == "Edit") ? "active" : "")" asp-controller="Teams" asp-action="Dashboard" asp-route-id="@Model" asp-route-tab="info"><i data-lucide="sliders-horizontal" aria-hidden="true"></i> Thông tin đội</a>
+    <a class="@(controller == "Teams" && action == "Dashboard" && !string.Equals(Context.Request.Query["tab"], "info", StringComparison.OrdinalIgnoreCase) ? "active" : "")" asp-controller="Teams" asp-action="Dashboard" asp-route-id="@Model" asp-route-tab="manage"><i data-lucide="layout-grid" aria-hidden="true"></i> @hubTabLabel</a>
+    @if (navIsManager || navIsFinance)
+    {
+        <a class="@((controller == "Teams" && action == "Dashboard" && string.Equals(Context.Request.Query["tab"], "info", StringComparison.OrdinalIgnoreCase)) || (controller == "Teams" && action == "Edit") ? "active" : "")" asp-controller="Teams" asp-action="Dashboard" asp-route-id="@Model" asp-route-tab="info"><i data-lucide="sliders-horizontal" aria-hidden="true"></i> Thông tin đội</a>
+    }
     <a class="@(controller == "Teams" && (action == "Players" || action == "PlayerEditor") ? "active" : "")" asp-controller="Teams" asp-action="Players" asp-route-teamId="@Model"><i data-lucide="users" aria-hidden="true"></i> Cầu thủ &amp; áo đấu</a>
     <a class="@(controller == "Attendance" ? "active" : "")" asp-controller="Attendance" asp-action="Sessions" asp-route-teamId="@Model">
         <i data-lucide="calendar" aria-hidden="true"></i> Sinh hoạt
@@ -19,7 +28,7 @@
     </a>
     <a class="@(controller == "Matches" ? "active" : "")" asp-controller="Matches" asp-action="Index" asp-route-teamId="@Model"><i data-lucide="trophy" aria-hidden="true"></i> Trận đấu &amp; giải</a>
     <a class="@(controller == "Finance" ? "active" : "")" asp-controller="Finance" asp-action="TeamReport" asp-route-teamId="@Model">
-        <i data-lucide="wallet" aria-hidden="true"></i> Quỹ &amp; Thu chi
+        <i data-lucide="wallet" aria-hidden="true"></i> @(navIsFinance ? "Quỹ & Thu chi" : "Quỹ & Công nợ")
         @if (pendingFinance > 0)
         {
             <span class="club-nav-badge badge-amber" title="@pendingFinance khoản chưa thu">@pendingFinance</span>

@@ -1,14 +1,20 @@
+@using Microsoft.EntityFrameworkCore
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @inject AloBall.Web.Security.ISystemSettingsService SettingsService
 @inject AloBall.Web.Services.ITeamAuthorizationService TeamAuth
+@inject AloBall.Web.Data.ApplicationDbContext LayoutDb
 @{
     var csrfTokens = Antiforgery.GetAndStoreTokens(Context);
     var liveSettings = await SettingsService.GetEffectiveSettingsAsync();
     var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     var accountRole = !string.IsNullOrEmpty(currentUserId) ? await TeamAuth.GetAccountRoleAsync(currentUserId) : null;
     var hasAdminAccess = accountRole == AloBall.Web.Security.AdminRoles.Admin;
-    var canCreateTeam = string.IsNullOrEmpty(currentUserId) || accountRole is AloBall.Web.Security.AdminRoles.Admin or AloBall.Web.Security.AdminRoles.TeamLeader;
+    var isAuthenticated = !string.IsNullOrEmpty(currentUserId);
+    var canCreateTeam = !isAuthenticated || accountRole is AloBall.Web.Security.AdminRoles.Admin or AloBall.Web.Security.AdminRoles.TeamLeader;
+    var isPlayerOnlyAccount = isAuthenticated && accountRole == AloBall.Web.Security.AdminRoles.Player;
+    var hasAnyTeamMembership = !isPlayerOnlyAccount || await LayoutDb.TeamMembers.AsNoTracking().AnyAsync(m => m.UserId == currentUserId);
+    var hasAnyTreasurerRole = !isPlayerOnlyAccount || await LayoutDb.TeamMembers.AsNoTracking().AnyAsync(m => m.UserId == currentUserId && m.Role == AloBall.Web.Data.Entities.TeamRole.Treasurer);
     var accountRoleTitle = accountRole != null ? AloBall.Web.Security.AdminRoles.GetVietnameseTitle(accountRole) : string.Empty;
     var section = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Home";
     var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
@@ -98,10 +104,13 @@
                 <div class="nav-group-panel" id="navPanelPlay" role="region" aria-label="Cáp kèo và Thi đấu">
                     <div class="nav-group-card">
                         <div class="nav-panel-head"><span>Cáp kèo &amp; Thi đấu</span><small>4 tính năng</small></div>
-                        <a class="nav-sublink @(section == "Matchmaking" ? "active" : "")" asp-controller="Matchmaking" asp-action="Index" title="Cáp kèo cân trình · Đăng hoặc nhận đối giao lưu nhanh">
-                            <i data-lucide="swords" aria-hidden="true"></i>
-                            <span class="nav-subcopy"><strong>Tìm đối giao lưu</strong><small>Bắt đối cân trình &amp; lọc gu đá</small></span>
-                        </a>
+                        @if (canCreateTeam)
+                        {
+                            <a class="nav-sublink @(section == "Matchmaking" ? "active" : "")" asp-controller="Matchmaking" asp-action="Index" title="Cáp kèo cân trình · Đăng hoặc nhận đối giao lưu nhanh">
+                                <i data-lucide="swords" aria-hidden="true"></i>
+                                <span class="nav-subcopy"><strong>Tìm đối giao lưu</strong><small>Bắt đối cân trình &amp; lọc gu đá</small></span>
+                            </a>
+                        }
                         <a class="nav-sublink @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index" title="Mượn cầu thủ đá bù 1 chạm hoặc đăng lịch đi đá ké">
                             <i data-lucide="user-plus" aria-hidden="true"></i>
                             <span class="nav-subcopy"><strong>Mượn cầu thủ</strong><small>Tìm người đá bù &amp; nhận đá lẻ</small></span>
@@ -130,10 +139,13 @@
                 <div class="nav-group-panel" id="navPanelService" role="region" aria-label="Sân và Dịch vụ">
                     <div class="nav-group-card">
                         <div class="nav-panel-head"><span>Sân &amp; Dịch vụ</span><small>3 tính năng</small></div>
-                        <a class="nav-sublink @(section == "Concierge" ? "active" : "")" asp-controller="Concierge" asp-action="Index">
-                            <i data-lucide="layers" aria-hidden="true"></i>
-                            <span class="nav-subcopy"><strong>Thi đấu trọn gói</strong><small>Ghép đối + đặt sân + trọng tài A–Z</small></span>
-                        </a>
+                        @if (canCreateTeam)
+                        {
+                            <a class="nav-sublink @(section == "Concierge" ? "active" : "")" asp-controller="Concierge" asp-action="Index">
+                                <i data-lucide="layers" aria-hidden="true"></i>
+                                <span class="nav-subcopy"><strong>Thi đấu trọn gói</strong><small>Ghép đối + đặt sân + trọng tài A–Z</small></span>
+                            </a>
+                        }
                         <a class="nav-sublink @(section == "Contact" ? "active" : "")" asp-controller="Contact" asp-action="Index">
                             <i data-lucide="map-pin" aria-hidden="true"></i>
                             <span class="nav-subcopy"><strong>Đặt sân &amp; Trọng tài</strong><small>Danh bạ sân &amp; điều phối trọng tài</small></span>
@@ -149,22 +161,45 @@
 
         <div class="sidebar-label sidebar-label--sub">TRUY CẬP NHANH (1 CHẠM)</div>
         <div class="sidebar-quick" aria-label="Lối tắt nhanh">
-            <a class="sidebar-quick-tile @(section is "Teams" or "Attendance" or "Matches" or "FireKeeping" or "Sheets" ? "active" : "")" asp-controller="Teams" asp-action="Index" title="Mở thẳng Đội của tôi: điểm danh, cầu thủ, tỉ số &amp; quỹ">
-                <span>Đội của tôi</span>
-                <span class="tile-arrow" aria-hidden="true">↗</span>
-            </a>
-            <a class="sidebar-quick-tile @(section == "Matchmaking" ? "active" : "")" asp-controller="Matchmaking" asp-action="Index" title="Cáp kèo cân trình · Đăng hoặc nhận đối giao lưu nhanh">
-                <span>Cáp kèo</span>
-                <span class="tile-arrow" aria-hidden="true">↗</span>
-            </a>
+            @if (hasAnyTeamMembership)
+            {
+                <a class="sidebar-quick-tile @(section is "Teams" or "Attendance" or "Matches" or "FireKeeping" or "Sheets" ? "active" : "")" asp-controller="Teams" asp-action="Index" title="Mở thẳng Đội của tôi: điểm danh, cầu thủ, tỉ số &amp; quỹ">
+                    <span>Đội của tôi</span>
+                    <span class="tile-arrow" aria-hidden="true">↗</span>
+                </a>
+            }
+            else
+            {
+                <a class="sidebar-quick-tile @(section == "Teams" ? "active" : "")" asp-controller="Teams" asp-action="Index" title="Nhập mã mời để gia nhập đội bóng">
+                    <span>Vào đội (Mã mời)</span>
+                    <span class="tile-arrow" aria-hidden="true">↗</span>
+                </a>
+            }
+            @if (canCreateTeam)
+            {
+                <a class="sidebar-quick-tile @(section == "Matchmaking" ? "active" : "")" asp-controller="Matchmaking" asp-action="Index" title="Cáp kèo cân trình · Đăng hoặc nhận đối giao lưu nhanh">
+                    <span>Cáp kèo</span>
+                    <span class="tile-arrow" aria-hidden="true">↗</span>
+                </a>
+            }
             <a class="sidebar-quick-tile @(section == "LoanMarket" ? "active" : "")" asp-controller="LoanMarket" asp-action="Index" title="Mượn cầu thủ đá bù 1 chạm hoặc đăng lịch đi đá ké">
                 <span>Đá ké</span>
                 <span class="tile-arrow" aria-hidden="true">↗</span>
             </a>
-            <button type="button" class="sidebar-quick-tile border-0" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal" title="Chia tiền sân &amp; Tạo mã VietQR gửi nhóm Zalo trong 5 giây">
-                <span>Chia VietQR</span>
-                <span class="tile-arrow" aria-hidden="true">↗</span>
-            </button>
+            @if (hasAnyTreasurerRole)
+            {
+                <button type="button" class="sidebar-quick-tile border-0" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal" title="Chia tiền sân &amp; Tạo mã VietQR gửi nhóm Zalo trong 5 giây">
+                    <span>Chia VietQR</span>
+                    <span class="tile-arrow" aria-hidden="true">↗</span>
+                </button>
+            }
+            else
+            {
+                <a class="sidebar-quick-tile @(section == "Leaderboard" ? "active" : "")" asp-controller="Leaderboard" asp-action="Index" title="Xem Bảng xếp hạng Sao Xball">
+                    <span>BXH Sao</span>
+                    <span class="tile-arrow" aria-hidden="true">↗</span>
+                </a>
+            }
         </div>
 
         @if (User.Identity?.IsAuthenticated != true)

@@ -26,6 +26,10 @@
     var next = upcoming.FirstOrDefault();
     var latestPoll = teamPolls.FirstOrDefault();
     var myTeamRole = Model.Members.FirstOrDefault(m => m.UserId == currentUserId)?.Role;
+    bool isFinanceRole = isManager || myTeamRole == TeamRole.Treasurer;
+    bool isStatsRole = isManager || myTeamRole == TeamRole.Statistician;
+    string hubTabTitle = isManager ? "Quản lý đội" : isFinanceRole ? "Tổng quan & Quỹ" : isStatsRole ? "Tổng quan & Lịch" : "Không gian đội";
+    if (!isManager && !isFinanceRole && activeTab == "info") { activeTab = "manage"; }
     string myRoleLabel = isManager
         ? "Lãnh đội"
         : myTeamRole == TeamRole.Treasurer
@@ -73,16 +77,19 @@
         </div>
     </div>
 
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-        <div class="team-hub-switcher mb-0" role="tablist" aria-label="Phân khu chức năng đội bóng">
-            <button type="button" id="tabBtnManage" class="team-hub-tab @(activeTab == "manage" ? "active" : "")" onclick="switchTeamHubTab('manage')" role="tab" aria-selected="@(activeTab == "manage" ? "true" : "false")">
-                <i data-lucide="layout-grid" aria-hidden="true"></i> Quản lý đội
-            </button>
-            <button type="button" id="tabBtnInfo" class="team-hub-tab @(activeTab == "info" ? "active" : "")" onclick="switchTeamHubTab('info')" role="tab" aria-selected="@(activeTab == "info" ? "true" : "false")">
-                <i data-lucide="sliders-horizontal" aria-hidden="true"></i> Thông tin đội
-            </button>
+    @if (isManager || isFinanceRole)
+    {
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="team-hub-switcher mb-0" role="tablist" aria-label="Phân khu chức năng đội bóng">
+                <button type="button" id="tabBtnManage" class="team-hub-tab @(activeTab == "manage" ? "active" : "")" onclick="switchTeamHubTab('manage')" role="tab" aria-selected="@(activeTab == "manage" ? "true" : "false")">
+                    <i data-lucide="layout-grid" aria-hidden="true"></i> @hubTabTitle
+                </button>
+                <button type="button" id="tabBtnInfo" class="team-hub-tab @(activeTab == "info" ? "active" : "")" onclick="switchTeamHubTab('info')" role="tab" aria-selected="@(activeTab == "info" ? "true" : "false")">
+                    <i data-lucide="sliders-horizontal" aria-hidden="true"></i> Thông tin đội
+                </button>
+            </div>
         </div>
-    </div>
+    }
 </div>
 
 @if (Model.IsRestrictedFromMatchmaking)
@@ -144,7 +151,7 @@
                     <div class="fw-bold">Chưa có buổi sinh hoạt sắp tới</div>
                 </div>
                 <a asp-controller="Attendance" asp-action="Sessions" asp-route-teamId="@Model.Id" class="btn btn-arena-primary btn-sm">
-                    @(isManager ? "Lên lịch ngay" : "Xem lịch sinh hoạt") <i data-lucide="arrow-right" aria-hidden="true"></i>
+                    @(isStatsRole ? "Lên lịch ngay" : "Xem lịch sinh hoạt") <i data-lucide="arrow-right" aria-hidden="true"></i>
                 </a>
             </div>
         }
@@ -169,7 +176,7 @@
                 <div class="d-flex align-items-center gap-2 min-w-0">
                     <i data-lucide="users" class="text-primary flex-shrink-0" aria-hidden="true"></i>
                     <div class="min-w-0">
-                        <div class="fw-bold small text-truncate">Cầu thủ &amp; Mã mời</div>
+                        <div class="fw-bold small text-truncate">@(isManager ? "Cầu thủ & Mã mời" : "Danh sách cầu thủ")</div>
                         <div class="text-muted" style="font-size:11px;">@activePlayersCount cầu thủ</div>
                     </div>
                 </div>
@@ -193,7 +200,7 @@
                 <div class="d-flex align-items-center gap-2 min-w-0">
                     <i data-lucide="wallet" class="text-success flex-shrink-0" aria-hidden="true"></i>
                     <div class="min-w-0">
-                        <div class="fw-bold small text-truncate">Quỹ &amp; VietQR</div>
+                        <div class="fw-bold small text-truncate">@(isFinanceRole ? "Quỹ & VietQR" : "Quỹ & Công nợ của tôi")</div>
                         <div class="@(pendingFinanceCount > 0 ? "text-warning fw-semibold" : "text-muted")" style="font-size:11px;">@(pendingFinanceCount > 0 ? $"{pendingFinanceAmount:N0}đ chưa thu" : "Đủ 100%")</div>
                     </div>
                 </div>
@@ -226,10 +233,10 @@
         </div>
     </div>
 
-    <!-- Khối 3: Bình chọn nhanh & Lời mời giao lưu (2 cột gọn) -->
+    <!-- Khối 3: Bình chọn nhanh & Lời mời giao lưu -->
     <div class="row g-3" id="teamPollsSection">
         @Html.AntiForgeryToken()
-        <div class="col-lg-6">
+        <div class="@(isManager ? "col-lg-6" : "col-12")">
             <div class="arena-card p-3 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="fw-bold small">Bình chọn nhanh trong đội</span>
@@ -287,43 +294,46 @@
             </div>
         </div>
 
-        <div class="col-lg-6">
-            <div class="arena-card p-3 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="fw-bold small">Lời mời giao lưu (@incoming.Count chờ)</span>
-                    <a asp-controller="Matchmaking" asp-action="Index" class="small text-decoration-none">Tìm đối ↗</a>
-                </div>
-                @if (!incoming.Any() && !outgoing.Any())
-                {
-                    <div class="small text-muted">Chưa có lời mời giao lưu nào đang chờ.</div>
-                }
-                else
-                {
-                    <div class="d-flex flex-column gap-2">
-                        @foreach (var invitation in incoming.Take(3))
-                        {
-                            <div class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom">
-                                <div class="small">
-                                    <strong>@invitation.Team.Name</strong>
-                                    <span class="text-muted ms-1">@invitation.MatchDate.ToString("dd/MM") · @invitation.StartTime.ToString(@"hh\:mm")</span>
-                                </div>
-                                <a asp-controller="Matchmaking" asp-action="Details" asp-route-id="@invitation.Id" class="btn btn-arena-outline btn-sm py-0 px-2">Xem</a>
-                            </div>
-                        }
-                        @foreach (var invitation in outgoing.Take(2))
-                        {
-                            <div class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom">
-                                <div class="small">
-                                    <span class="badge bg-secondary-subtle text-secondary me-1">Đã gửi</span>
-                                    <strong>@invitation.TargetTeam?.Name</strong>
-                                </div>
-                                <a asp-controller="Matchmaking" asp-action="Details" asp-route-id="@invitation.Id" class="btn btn-arena-outline btn-sm py-0 px-2">Xem</a>
-                            </div>
-                        }
+        @if (isManager)
+        {
+            <div class="col-lg-6">
+                <div class="arena-card p-3 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold small">Lời mời giao lưu (@incoming.Count chờ)</span>
+                        <a asp-controller="Matchmaking" asp-action="Index" class="small text-decoration-none">Tìm đối ↗</a>
                     </div>
-                }
+                    @if (!incoming.Any() && !outgoing.Any())
+                    {
+                        <div class="small text-muted">Chưa có lời mời giao lưu nào đang chờ.</div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var invitation in incoming.Take(3))
+                            {
+                                <div class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom">
+                                    <div class="small">
+                                        <strong>@invitation.Team.Name</strong>
+                                        <span class="text-muted ms-1">@invitation.MatchDate.ToString("dd/MM") · @invitation.StartTime.ToString(@"hh\:mm")</span>
+                                    </div>
+                                    <a asp-controller="Matchmaking" asp-action="Details" asp-route-id="@invitation.Id" class="btn btn-arena-outline btn-sm py-0 px-2">Xem</a>
+                                </div>
+                            }
+                            @foreach (var invitation in outgoing.Take(2))
+                            {
+                                <div class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom">
+                                    <div class="small">
+                                        <span class="badge bg-secondary-subtle text-secondary me-1">Đã gửi</span>
+                                        <strong>@invitation.TargetTeam?.Name</strong>
+                                    </div>
+                                    <a asp-controller="Matchmaking" asp-action="Details" asp-route-id="@invitation.Id" class="btn btn-arena-outline btn-sm py-0 px-2">Xem</a>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
             </div>
-        </div>
+        }
     </div>
 </div>
 
@@ -355,7 +365,7 @@
                     <span class="eyebrow">TÀI KHOẢN VIETQR QUỸ ĐỘI</span>
                     <h3 class="h6 fw-bold mt-1 mb-0">@bankSummary</h3>
                 </div>
-                @if (isManager)
+                @if (isFinanceRole)
                 {
                     <a asp-action="Edit" asp-route-id="@Model.Id" asp-fragment="bank" class="btn btn-sm btn-arena-outline py-0 px-2">Cài đặt</a>
                 }
