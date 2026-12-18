@@ -1108,7 +1108,7 @@ public static class DbInitializer
     {
         async Task<ApplicationUser> GetOrCreateUserAsync(string email, string fullName, string password, string fixedId, string fixedStamp)
         {
-            var user = await userManager.FindByEmailAsync(email);
+            var user = await userManager.FindByEmailAsync(email) ?? await userManager.FindByIdAsync(fixedId);
             if (user == null)
             {
                 user = new ApplicationUser
@@ -1125,6 +1125,14 @@ public static class DbInitializer
                 {
                     throw new InvalidOperationException($"Failed to create user {email}: {string.Join(", ", res.Errors.Select(e => e.Description))}");
                 }
+            }
+            else if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+            {
+                await userManager.SetUserNameAsync(user, email);
+                await userManager.SetEmailAsync(user, email);
+                user.EmailConfirmed = true;
+                user.LockoutEnd = null;
+                await userManager.UpdateAsync(user);
             }
             return user;
         }
