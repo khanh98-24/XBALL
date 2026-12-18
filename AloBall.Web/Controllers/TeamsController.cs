@@ -1002,7 +1002,11 @@ public partial class TeamsController : Controller
         ViewBag.IsManager = await _auth.HasManagerAccessAsync(id, user.Id);
         ViewBag.IsOwner = await _auth.IsOwnerAsync(id, user.Id);
         ViewBag.CurrentUserId = user.Id;
-        ViewBag.ActiveTab = string.Equals(tab, "info", StringComparison.OrdinalIgnoreCase) ? "info" : "manage";
+        ViewBag.ActiveTab = string.Equals(tab, "info", StringComparison.OrdinalIgnoreCase)
+            ? "info"
+            : string.Equals(tab, "me", StringComparison.OrdinalIgnoreCase)
+                ? "me"
+                : "manage";
         ViewBag.UnreadMessagesCount = await _messaging.GetUnreadCountAsync(id, user.Id);
 
         // Thống kê nhanh

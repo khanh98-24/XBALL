@@ -33,6 +33,7 @@
     bool isStatsRole = isManager || myTeamRole == TeamRole.Statistician;
     string hubTabTitle = isManager ? "Quản lý đội" : isFinanceRole ? "Tổng quan & Quỹ" : isStatsRole ? "Tổng quan & Lịch" : "Không gian của tôi";
     if (!isManager && !isFinanceRole && activeTab == "info") { activeTab = "manage"; }
+    if (!isManager && activeTab == "me") { activeTab = "manage"; }
     string myRoleLabel = isManager
         ? "Lãnh đội"
         : myTeamRole == TeamRole.Treasurer
@@ -87,6 +88,12 @@
                 <button type="button" id="tabBtnManage" class="team-hub-tab @(activeTab == "manage" ? "active" : "")" onclick="switchTeamHubTab('manage')" role="tab" aria-selected="@(activeTab == "manage" ? "true" : "false")">
                     <i data-lucide="layout-grid" aria-hidden="true"></i> @hubTabTitle
                 </button>
+                @if (isManager)
+                {
+                    <button type="button" id="tabBtnMe" class="team-hub-tab @(activeTab == "me" ? "active" : "")" onclick="switchTeamHubTab('me')" role="tab" aria-selected="@(activeTab == "me" ? "true" : "false")">
+                        <i data-lucide="user" aria-hidden="true"></i> Cá nhân của tôi
+                    </button>
+                }
                 <button type="button" id="tabBtnInfo" class="team-hub-tab @(activeTab == "info" ? "active" : "")" onclick="switchTeamHubTab('info')" role="tab" aria-selected="@(activeTab == "info" ? "true" : "false")">
                     <i data-lucide="sliders-horizontal" aria-hidden="true"></i> Thông tin đội
                 </button>
@@ -593,6 +600,92 @@ else
 }
 </div>
 
+@if (isManager)
+{
+    <!-- =======================================================================
+         PHẦN 1B: KHÔNG GIAN CÁ NHÂN RIÊNG CHO CHỦ ĐỘI / LÃNH ĐỘI
+         ======================================================================= -->
+    var mgrAvail = myPlayer?.AvailabilityStatus ?? PlayerAvailabilityStatus.Available;
+    string mgrRsvpLabel = myNextRecord == null
+        ? "Chưa có danh sách"
+        : myNextRecord.Response == ResponseStatus.Attending
+            ? "Bạn đã báo: Đi được"
+            : myNextRecord.Response == ResponseStatus.Excused
+                ? "Bạn đã báo: Báo bận"
+                : "Bạn chưa báo quân";
+    string mgrRsvpBadge = myNextRecord?.Response == ResponseStatus.Attending
+        ? "bg-success text-white"
+        : myNextRecord?.Response == ResponseStatus.Excused
+            ? "bg-secondary text-white"
+            : "bg-warning text-dark";
+
+    <div id="teamHubPanelMe" role="tabpanel" class="tab-pane @(activeTab == "me" ? "show active" : "d-none")">
+        <div class="arena-card p-3 mb-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <div class="d-flex align-items-center justify-content-center rounded-circle fw-bold bg-success text-white flex-shrink-0" style="width:48px;height:48px;font-size:1.05rem;">
+                        @(myPlayer?.KitNumber.HasValue == true ? $"#{myPlayer.KitNumber}" : "XB")
+                    </div>
+                    <div class="min-w-0">
+                        <span class="eyebrow text-success">KHÔNG GIAN CÁ NHÂN CỦA TÔI · @Model.Name.ToUpperInvariant()</span>
+                        <div class="fw-bold fs-6 text-truncate">
+                            @(myPlayer?.FullName ?? User.Identity?.Name ?? "Lãnh đội")
+                            <span class="text-muted fw-normal small ms-1">· @(myPlayer?.Position ?? "Cầu thủ")</span>
+                        </div>
+                        <div class="small text-muted">
+                            Công nợ cá nhân của tôi:
+                            <strong class="@(myPersonalDebt > 0 ? "text-warning" : "text-success")">
+                                @(myPersonalDebt > 0 ? $"{myPersonalDebt:N0}đ cần nộp" : "0đ · Đã hoàn tất")
+                            </strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    @if (myPlayer != null)
+                    {
+                        <select class="form-select form-select-sm" style="width:auto;min-width:128px;font-weight:600;" aria-label="Trạng thái ra sân cá nhân" onchange="updateMyAvailability('@Model.Id', '@myPlayer.Id', this.value)">
+                            <option value="0" selected="@(mgrAvail == PlayerAvailabilityStatus.Available)">Sẵn sàng ra sân</option>
+                            <option value="1" selected="@(mgrAvail == PlayerAvailabilityStatus.Injured)">Đang chấn thương</option>
+                            <option value="2" selected="@(mgrAvail == PlayerAvailabilityStatus.OnLeave)">Tạm nghỉ</option>
+                        </select>
+                        <a href="/cau-thu/@myPlayer.Id" class="btn btn-arena-outline btn-sm fw-semibold">
+                            <i data-lucide="id-card" class="me-1" aria-hidden="true"></i> Thẻ &amp; Hồ sơ tôi
+                        </a>
+                    }
+                    <a asp-controller="Finance" asp-action="TeamReport" asp-route-teamId="@Model.Id" class="btn @(myPersonalDebt > 0 ? "btn-warning text-dark fw-bold" : "btn-arena-outline") btn-sm">
+                        <i data-lucide="qr-code" class="me-1" aria-hidden="true"></i> @(myPersonalDebt > 0 ? "Đóng tiền (VietQR)" : "Quỹ của tôi")
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="arena-card p-3 mb-3">
+            @if (next != null)
+            {
+                var confirmedCount = next.Records.Count(r => r.Response == ResponseStatus.Attending || r.Actual == ActualStatus.Present);
+                string pitchDisplay = string.IsNullOrEmpty(next.PitchName) ? (Model.HomePitch ?? "Chưa chốt sân") : next.PitchName;
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="min-w-0">
+                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                            <span class="eyebrow text-success">BÁO QUÂN CÁ NHÂN · BUỔI SẮP TỚI</span>
+                            <span class="badge @mgrRsvpBadge">@mgrRsvpLabel</span>
+                            <span class="badge bg-secondary-subtle text-secondary border">@confirmedCount/@nextTargetSquad đồng đội đi</span>
+                        </div>
+                        <div class="fw-bold">@next.Title · <span class="text-muted fw-normal">@next.SessionDateTime.ToString("HH:mm dd/MM") · @pitchDisplay</span></div>
+                    </div>
+                    <a asp-controller="Attendance" asp-action="Detail" asp-route-id="@next.Id" class="btn btn-arena-primary btn-sm fw-bold">
+                        <i data-lucide="check-square" class="me-1" aria-hidden="true"></i> @(myNextRecord?.Response is ResponseStatus.Attending or ResponseStatus.Excused ? "Xem / Đổi báo quân" : "Báo quân ngay")
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div class="small text-muted">Chưa có buổi sinh hoạt sắp tới.</div>
+            }
+        </div>
+    </div>
+}
+
 <!-- =======================================================================
      PHẦN 2: QUẢN LÝ THÔNG TIN ĐỘI (4 thẻ gọn)
      ======================================================================= -->
@@ -718,23 +811,28 @@ else
         });
 
         function switchTeamHubTab(tab) {
-            const isInfo = tab === 'info';
-            const managePanel = document.getElementById('teamHubPanelManage');
-            const infoPanel = document.getElementById('teamHubPanelInfo');
-            const btnManage = document.getElementById('tabBtnManage');
-            const btnInfo = document.getElementById('tabBtnInfo');
-            if (managePanel) {
-                managePanel.classList.toggle('d-none', isInfo);
-                managePanel.classList.toggle('show', !isInfo);
-                managePanel.classList.toggle('active', !isInfo);
-            }
-            if (infoPanel) {
-                infoPanel.classList.toggle('d-none', !isInfo);
-                infoPanel.classList.toggle('show', isInfo);
-                infoPanel.classList.toggle('active', isInfo);
-            }
-            if (btnManage) btnManage.classList.toggle('active', !isInfo);
-            if (btnInfo) btnInfo.classList.toggle('active', isInfo);
+            const panels = {
+                manage: document.getElementById('teamHubPanelManage'),
+                me: document.getElementById('teamHubPanelMe'),
+                info: document.getElementById('teamHubPanelInfo')
+            };
+            const btns = {
+                manage: document.getElementById('tabBtnManage'),
+                me: document.getElementById('tabBtnMe'),
+                info: document.getElementById('tabBtnInfo')
+            };
+            Object.entries(panels).forEach(([key, el]) => {
+                if (!el) return;
+                const active = key === tab;
+                el.classList.toggle('d-none', !active);
+                el.classList.toggle('show', active);
+                el.classList.toggle('active', active);
+            });
+            Object.entries(btns).forEach(([key, el]) => {
+                if (!el) return;
+                el.classList.toggle('active', key === tab);
+                el.setAttribute('aria-selected', key === tab ? 'true' : 'false');
+            });
             if (window.history && window.history.replaceState) {
                 const url = new URL(window.location.href);
                 url.searchParams.set('tab', tab);
