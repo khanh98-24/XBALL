@@ -17,7 +17,7 @@
             <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>1 chạm điểm danh Zalo</span>
             <span><i data-lucide="check" class="text-success me-1" aria-hidden="true"></i>Tân binh có kèo 0 cọc XB Coin</span>
         </div>
-        <span class="auth-mark" aria-hidden="true">AB.</span>
+        <span class="auth-mark" aria-hidden="true">XB.</span>
     </section>
     <section class="auth-form">
         <span class="eyebrow text-success">KHÔNG GIAN SÂN CỎ</span>
@@ -54,7 +54,7 @@
             </form>
         }
         <div class="text-center small text-muted my-2">hoặc đăng nhập bằng Email &amp; Mật khẩu</div>
-        <form asp-action="Login" method="post">
+        <form id="passwordLoginForm" asp-action="Login" method="post">
             <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="mb-3">
@@ -85,8 +85,48 @@
             <button type="button" class="btn btn-link btn-sm p-0 small text-success fw-semibold text-decoration-none" data-bs-toggle="modal" data-bs-target="#abQuickSplitModal">Dùng thử Chia tiền VietQR →</button>
             <a asp-controller="Contact" asp-action="Index" class="small text-muted text-decoration-none">Bản đồ 63 tỉnh →</a>
         </div>
-        @if(HostEnvironment.EnvironmentName == "Development") {
-        <details class="demo-accounts"><summary>Tài khoản dùng thử trong môi trường phát triển</summary><p>Lãnh đội: <code>owner@klbfc.vn</code> · Mật khẩu: <code>Owner@123456</code></p><p>Thành viên: <code>member@klbfc.vn</code> · Mật khẩu: <code>Member@123456</code></p></details>
+        @{
+            bool showQuickRoleLogin = HostEnvironment.EnvironmentName == "Development"
+                || string.Equals(Environment.GetEnvironmentVariable("ALLOW_DEMO_SEED_IN_PRODUCTION"), "true", StringComparison.OrdinalIgnoreCase);
+        }
+        @if (showQuickRoleLogin)
+        {
+            var quickRoles = new (string Title, string Desc, string Email, string Pass, string ColClass)[]
+            {
+                ("Admin Hệ thống", "Command Studio", "admin@xball.vn", "Admin@123456", "col-6"),
+                ("Chủ đội (CAP)", "KLB FC · Toàn quyền", "owner@klbfc.vn", "Owner@123456", "col-6"),
+                ("Lãnh đội", "KLB FC · Quản lý", "captain@klbfc.vn", "Captain@123456", "col-6"),
+                ("Thủ quỹ", "Quỹ & Chia VietQR", "treasurer@klbfc.vn", "Treasurer@123456", "col-6"),
+                ("Thống kê", "Điểm danh & Tỉ số", "statistician@klbfc.vn", "Stat@123456", "col-6"),
+                ("Cầu thủ đội", "KLB FC · Báo quân", "member@klbfc.vn", "Member@123456", "col-6"),
+                ("Cầu thủ tự do (Chưa vào đội)", "Test nhập mã mời vào đội & nhận kèo đá ké LoanMarket", "player.free@xball.vn", "Player@123456", "col-12")
+            };
+            <div class="mt-3 p-3 rounded-3 border" style="background: rgba(16, 185, 129, 0.06); border-color: rgba(16, 185, 129, 0.25) !important;">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <span class="small fw-bold text-success d-inline-flex align-items-center gap-1">
+                        <i data-lucide="user-check" aria-hidden="true"></i> Chọn nhanh vai trò đăng nhập (1 chạm)
+                    </span>
+                    <span class="badge bg-secondary-subtle text-secondary border" style="font-size: 0.7rem;">Môi trường Demo</span>
+                </div>
+                <div class="row g-2" id="quickRoleGrid">
+                    @foreach (var qr in quickRoles)
+                    {
+                        <div class="@qr.ColClass">
+                            <form asp-action="Login" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+                                <input type="hidden" name="Email" value="@qr.Email" />
+                                <input type="hidden" name="Password" value="@qr.Pass" />
+                                <input type="hidden" name="RememberMe" value="true" />
+                                <button type="submit" class="btn btn-arena-outline btn-sm w-100 text-start py-1.5 px-2">
+                                    <strong class="d-block" style="font-size: 0.78rem;">@qr.Title</strong>
+                                    <small class="text-muted d-block text-truncate" style="font-size: 0.68rem;">@qr.Desc</small>
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            </div>
         }
     </section>
 </div>
