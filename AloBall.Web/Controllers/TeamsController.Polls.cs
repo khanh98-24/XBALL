@@ -115,27 +115,44 @@ public partial class TeamsController
         if (hub == null) return;
         try
         {
-            var memberIds = await _db.TeamMembers.AsNoTracking()
-                .Where(tm => tm.TeamId == poll.TeamId)
-                .Select(tm => tm.UserId)
-                .Distinct()
-                .ToListAsync();
-            if (!memberIds.Any()) return;
-
             var snapshot = await BuildPollPayloadAsync(poll, null);
             var payload = new
             {
                 eventType,
                 actorName,
+                sentAtIso = DateTime.UtcNow.ToString("O"),
                 poll = snapshot
             };
 
-            foreach (var uid in memberIds)
-            {
-                await hub.Clients.User(uid).SendAsync("TeamPollUpdated", payload);
-            }
+            // Phát trực tiếp tới SignalR TeamGroup (mọi tab đang mở đội này nhận tức thì < 100ms)
+            await hub.Clients.Group(MatchScoreHub.TeamGroup(poll.TeamId)).SendAsync("TeamPollUpdated", payload);
         }
         catch { }
+    }
+
+    // 8. Lấy nhanh bình chọn mới nhất của đội (dùng đồng bộ tức thì khi reconnect / mở lại tab)
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> LatestPoll(Guid teamId)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+        if (!await _auth.HasMemberAccessAsync(teamId, user.Id)) return Forbid();
+
+        var latest = await _db.TeamPolls
+            .AsNoTracking()
+            .Include(p => p.Options.OrderBy(o => o.DisplayOrder))
+            .Include(p => p.Votes)
+            .Where(p => p.TeamId == teamId)
+            .OrderBy(p => p.IsClosed)
+            .ThenByDescending(p => p.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (latest == null)
+            return Json(new { success = true, poll = (object?)null });
+
+        var payload = await BuildPollPayloadAsync(latest, user.Id);
+        return Json(new { success = true, poll = payload });
     }
 
     // 8a. Lãnh đội tạo khảo sát / bình chọn nhanh chuẩn Zalo trong đội (Team Polls)
@@ -352,6 +369,48 @@ public partial class TeamsController
             options = summary,
             poll = payload,
             message = existingVotes.Any() ? "Đã cập nhật lựa chọn bình chọn của bạn!" : "Đã ghi nhận bình chọn của bạn!"
+        });
+    }
+
+    // 8b2. Thành viên rút / bỏ toàn bộ bình chọn của mình (giống Zalo "Bỏ bình chọn")
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnvotePoll(Guid pollId)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return Challenge();
+
+        var poll = await _db.TeamPolls
+            .Include(p => p.Options)
+            .FirstOrDefaultAsync(p => p.Id == pollId);
+        if (poll == null) return NotFound(new { success = false, message = "Cuộc bình chọn không tồn tại." });
+
+        if (!await _auth.HasMemberAccessAsync(poll.TeamId, user.Id)) return Forbid();
+        if (poll.IsClosed || IsPollExpired(poll))
+            return Conflict(new { success = false, message = "Cuộc bình chọn đã đóng hoặc đã hết hạn." });
+
+        var existingVotes = await _db.TeamPollVotes
+            .Where(v => v.PollId == pollId && v.VoterUserId == user.Id)
+            .ToListAsync();
+        if (existingVotes.Any())
+        {
+            _db.TeamPollVotes.RemoveRange(existingVotes);
+            await _db.SaveChangesAsync();
+        }
+
+        string actorName = string.IsNullOrWhiteSpace(user.FullName) ? (user.UserName ?? "Thành viên") : user.FullName;
+        await BroadcastPollUpdatedAsync(poll, "unvoted", actorName);
+
+        var payload = await BuildPollPayloadAsync(poll, user.Id);
+        return Json(new
+        {
+            success = true,
+            pollId,
+            myOptionId = (Guid?)null,
+            myOptionIds = Array.Empty<Guid>(),
+            poll = payload,
+            message = "Đã bỏ bình chọn của bạn."
         });
     }
 

@@ -15,6 +15,7 @@
     let startPromise = null;
     const joinedMatchIds = new Set();
     const joinedSessionIds = new Set();
+    const joinedTeamIds = new Set();
     let joinedGlobal = false;
 
     function showToast(title, body, opts) {
@@ -164,6 +165,9 @@
         for (const sessionId of joinedSessionIds) {
             try { await connection.invoke('JoinAttendanceSession', sessionId); } catch (_) { }
         }
+        for (const teamId of joinedTeamIds) {
+            try { await connection.invoke('JoinTeam', teamId); } catch (_) { }
+        }
     }
 
     window.AloBallRealtime = {
@@ -186,6 +190,14 @@
             const conn = await start();
             if (conn && conn.state === window.signalR.HubConnectionState.Connected) {
                 try { await conn.invoke('JoinAttendanceSession', sessionId); } catch (_) { }
+            }
+        },
+        async joinTeam(teamId) {
+            if (!teamId) return;
+            joinedTeamIds.add(teamId);
+            const conn = await start();
+            if (conn && conn.state === window.signalR.HubConnectionState.Connected) {
+                try { await conn.invoke('JoinTeam', teamId); } catch (_) { }
             }
         },
         async joinGlobalScoreboard() {

@@ -8,6 +8,7 @@ public class MatchScoreHub : Hub
 
     public static string MatchGroup(Guid matchId) => $"match:{matchId:D}";
     public static string AttendanceSessionGroup(Guid sessionId) => $"session:{sessionId:D}";
+    public static string TeamGroup(Guid teamId) => $"team:{teamId:D}";
 
     public Task JoinMatch(string matchId)
     {
@@ -52,6 +53,26 @@ public class MatchScoreHub : Hub
     public Task JoinGlobalScoreboard()
     {
         return Groups.AddToGroupAsync(Context.ConnectionId, GlobalScoreboardGroup);
+    }
+
+    public Task JoinTeam(string teamId)
+    {
+        if (Guid.TryParse(teamId, out var parsed))
+        {
+            return Groups.AddToGroupAsync(Context.ConnectionId, TeamGroup(parsed));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task LeaveTeam(string teamId)
+    {
+        if (Guid.TryParse(teamId, out var parsed))
+        {
+            return Groups.RemoveFromGroupAsync(Context.ConnectionId, TeamGroup(parsed));
+        }
+
+        return Task.CompletedTask;
     }
 }
 

@@ -339,5 +339,22 @@ public class ProTeamManagementTests
         Assert.Equal(1, changeDoc.RootElement.GetProperty("totalVotes").GetInt32());
         Assert.Equal(1, changeDoc.RootElement.GetProperty("totalVoters").GetInt32());
         Assert.Equal(opt2, changeDoc.RootElement.GetProperty("myOptionId").GetGuid());
+
+        // 5. Thành viên bấm "Bỏ bình chọn" → xóa hết phiếu, tổng người tham gia về 0
+        var unvoteRes = await app.Post(memberClient, "/Teams/UnvotePoll", new()
+        {
+            ["pollId"] = pollId.ToString()
+        });
+        Assert.Equal(HttpStatusCode.OK, unvoteRes.StatusCode);
+        using var unvoteDoc = JsonDocument.Parse(await unvoteRes.Content.ReadAsStringAsync());
+        Assert.Equal(0, unvoteDoc.RootElement.GetProperty("poll").GetProperty("totalVotes").GetInt32());
+        Assert.Equal(0, unvoteDoc.RootElement.GetProperty("poll").GetProperty("totalVoters").GetInt32());
+
+        // 6. API LatestPoll trả về đúng trạng thái mới nhất
+        var latestRes = await ownerClient.GetAsync($"/Teams/LatestPoll?teamId={app.TeamA}");
+        Assert.Equal(HttpStatusCode.OK, latestRes.StatusCode);
+        using var latestDoc = JsonDocument.Parse(await latestRes.Content.ReadAsStringAsync());
+        Assert.Equal(pollId, latestDoc.RootElement.GetProperty("poll").GetProperty("pollId").GetGuid());
+        Assert.Equal(0, latestDoc.RootElement.GetProperty("poll").GetProperty("totalVotes").GetInt32());
     }
 }

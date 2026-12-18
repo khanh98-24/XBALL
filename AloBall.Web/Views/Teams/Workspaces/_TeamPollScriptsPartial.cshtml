@@ -4,8 +4,8 @@
     if (window.__xballZaloPollInit) return;
     window.__xballZaloPollInit = true;
 
-    // Lưu trạng thái cục bộ theo pollId: lựa chọn đã chốt, lựa chọn đang tích nháp, đang ở chế độ đổi lựa chọn hay không
     const pollState = new Map();
+    const joinedTeamSet = new Set();
 
     function escHtml(s) {
         return String(s || '').replace(/[&<>"']/g, function (m) {
@@ -23,7 +23,6 @@
     function getOrInitState(poll, preserveMine) {
         const prev = pollState.get(poll.pollId);
         let myIds = Array.isArray(poll.myOptionIds) ? poll.myOptionIds.slice() : [];
-        // Khi nhận broadcast SignalR từ người khác, payload không có myOptionIds của mình → giữ nguyên myIds cục bộ
         if (preserveMine && prev) {
             myIds = prev.myOptionIds.slice();
         }
@@ -54,7 +53,7 @@
         const activeIds = editing ? st.draftOptionIds : st.myOptionIds;
 
         const metaBadges = [];
-        metaBadges.push(`<span class="badge ${closed ? 'bg-secondary-subtle text-secondary' : 'bg-success-subtle text-success'}">${closed ? 'Đã đóng' : 'Đang mở'}</span>`);
+        metaBadges.push(`<span class="badge ${closed ? 'bg-secondary-subtle text-secondary' : 'bg-success-subtle text-success'}">${closed ? 'Đã đóng' : '● Đang mở · Trực tiếp'}</span>`);
         if (multi) metaBadges.push('<span class="badge bg-primary-subtle text-primary">Chọn nhiều</span>');
         if (p.isAnonymous) metaBadges.push('<span class="badge bg-dark-subtle text-body">Ẩn danh</span>');
         if (p.expiresLabel) metaBadges.push(`<span class="badge bg-warning-subtle text-warning-emphasis">${escHtml(p.expiresLabel)}</span>`);
@@ -76,7 +75,7 @@
             return `
                 <div>
                     <button type="button"
-                            class="poll-option-btn w-100 text-start ${isSelected ? 'is-mine' : ''} ${!editing && !closed ? 'opacity-95' : ''}"
+                            class="poll-option-btn w-100 text-start ${isSelected ? 'is-mine' : ''}"
                             data-poll-opt-id="${o.id}"
                             ${closed ? 'disabled' : ''}
                             onclick="window.XballPoll.toggleOption('${p.pollId}', '${o.id}')">
@@ -94,22 +93,35 @@
                 </div>`;
         }).join('');
 
-        // Khu vực nút hành động kiểu Zalo (Bình chọn / Đổi bình chọn / Xác nhận đổi)
+        // Khu vực nút hành động chuẩn Zalo: Bình chọn / Đổi bình chọn / Bỏ bình chọn
         let actionBarHtml = '';
         if (!closed) {
             if (editing) {
                 const count = st.draftOptionIds.length;
-                const submitLabel = st.hasVoted ? 'Xác nhận đổi bình chọn' : 'Bình chọn';
-                actionBarHtml = `
-                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                        <button type="button"
-                                class="btn btn-arena-primary btn-sm fw-bold flex-grow-1"
-                                ${count === 0 ? 'disabled' : ''}
-                                onclick="window.XballPoll.submitVote('${p.pollId}')">
-                            ${submitLabel}${count > 0 ? ` (${count})` : ''}
-                        </button>
-                        ${st.hasVoted ? `<button type="button" class="btn btn-arena-outline btn-sm" onclick="window.XballPoll.cancelEdit('${p.pollId}')">Hủy</button>` : ''}
-                    </div>`;
+                if (st.hasVoted && count === 0) {
+                    // Đã bỏ tích hết phương án → nút chính thành "Bỏ bình chọn" giống Zalo
+                    actionBarHtml = `
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                            <button type="button"
+                                    class="btn btn-outline-danger btn-sm fw-bold flex-grow-1"
+                                    onclick="window.XballPoll.unvotePoll('${p.pollId}')">
+                                Bỏ bình chọn
+                            </button>
+                            <button type="button" class="btn btn-arena-outline btn-sm" onclick="window.XballPoll.cancelEdit('${p.pollId}')">Hủy</button>
+                        </div>`;
+                } else {
+                    const submitLabel = st.hasVoted ? 'Xác nhận đổi bình chọn' : 'Bình chọn';
+                    actionBarHtml = `
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                            <button type="button"
+                                    class="btn btn-arena-primary btn-sm fw-bold flex-grow-1"
+                                    ${count === 0 ? 'disabled' : ''}
+                                    onclick="window.XballPoll.submitVote('${p.pollId}')">
+                                ${submitLabel}${count > 0 ? ` (${count})` : ''}
+                            </button>
+                            ${st.hasVoted ? `<button type="button" class="btn btn-arena-outline btn-sm" onclick="window.XballPoll.cancelEdit('${p.pollId}')">Hủy</button>` : ''}
+                        </div>`;
+                }
             } else {
                 actionBarHtml = `
                     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
@@ -118,11 +130,15 @@
                                 onclick="window.XballPoll.startEdit('${p.pollId}')">
                             Đổi bình chọn
                         </button>
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                onclick="window.XballPoll.unvotePoll('${p.pollId}')">
+                            Bỏ bình chọn
+                        </button>
                     </div>`;
             }
         }
 
-        // Ô thêm phương án kiểu Zalo (khi AllowAddOptions = true hoặc là Lãnh đội)
         const addOptionHtml = (!closed && (p.allowAddOptions || isManager))
             ? `<div class="input-group input-group-sm mt-2">
                    <input type="text" class="form-control js-poll-add-opt-input" data-poll-id="${p.pollId}" maxlength="120" placeholder="+ Thêm phương án mới..." />
@@ -159,6 +175,7 @@
     }
 
     function renderPollForTeam(teamId, poll, preserveMine) {
+        if (!poll) return;
         const st = getOrInitState(poll, preserveMine);
         document.querySelectorAll(`.js-zalo-poll-host[data-team-id="${teamId}"]`).forEach(function (host) {
             const isManager = host.getAttribute('data-is-manager') === 'true';
@@ -173,11 +190,24 @@
         renderPollForTeam(st.poll.teamId, st.poll, true);
     }
 
+    async function refreshLatestPoll(teamId) {
+        if (!teamId) return;
+        try {
+            const resp = await fetch(`/Teams/LatestPoll?teamId=${encodeURIComponent(teamId)}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                cache: 'no-store'
+            });
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.success && json.poll) {
+                renderPollForTeam(teamId, json.poll, false);
+            }
+        } catch (_) { }
+    }
+
     window.XballPoll = {
         toggleOption(pollId, optionId) {
             const st = pollState.get(pollId);
             if (!st || st.poll.isClosed) return;
-            // Nếu đã bình chọn rồi mà bấm thẳng vào phương án → tự mở chế độ đổi lựa chọn (giống Zalo)
             if (!st.isEditing) {
                 st.isEditing = true;
                 st.draftOptionIds = st.myOptionIds.slice();
@@ -187,7 +217,12 @@
                 if (idx >= 0) st.draftOptionIds.splice(idx, 1);
                 else st.draftOptionIds.push(optionId);
             } else {
-                st.draftOptionIds = [optionId];
+                // Giống Zalo: bấm lại vào phương án đang chọn → bỏ tích để có thể Bỏ bình chọn
+                if (st.draftOptionIds.length === 1 && st.draftOptionIds[0] === optionId) {
+                    st.draftOptionIds = [];
+                } else {
+                    st.draftOptionIds = [optionId];
+                }
             }
             rerenderState(pollId);
         },
@@ -219,10 +254,13 @@
             const st = pollState.get(pollId);
             if (!st || st.poll.isClosed) return;
             if (!st.draftOptionIds.length) {
-                alert('Vui lòng chọn ít nhất 1 phương án.');
+                if (st.hasVoted) {
+                    await this.unvotePoll(pollId);
+                } else {
+                    alert('Vui lòng chọn ít nhất 1 phương án.');
+                }
                 return;
             }
-            // Nếu đã bình chọn trước đó và đang đổi sang phương án khác → hỏi xác nhận ngắn kiểu Zalo
             if (st.hasVoted) {
                 const chosenLabels = (st.poll.options || [])
                     .filter(o => st.draftOptionIds.includes(o.id))
@@ -265,6 +303,39 @@
                 }
             } catch (_) {
                 alert('Mất kết nối — chưa ghi nhận được bình chọn. Vui lòng thử lại.');
+            }
+        },
+
+        async unvotePoll(pollId) {
+            const st = pollState.get(pollId);
+            if (!st || st.poll.isClosed) return;
+            if (!window.confirm('Bạn muốn bỏ bình chọn của mình trong cuộc bình chọn này?')) {
+                return;
+            }
+
+            const fd = new FormData();
+            fd.append('__RequestVerificationToken', getPollCsrf());
+            fd.append('pollId', pollId);
+            try {
+                const resp = await fetch('/Teams/UnvotePoll', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    body: fd
+                });
+                const json = await resp.json().catch(() => ({}));
+                if (resp.ok && json.success && json.poll) {
+                    const updated = getOrInitState(json.poll, false);
+                    updated.isEditing = true;
+                    updated.draftOptionIds = [];
+                    renderPollForTeam(json.poll.teamId, json.poll, false);
+                    if (window.XballRealtime) {
+                        window.XballRealtime.showToast('Đã bỏ bình chọn', json.message || 'Lựa chọn của bạn đã được rút lại.', { variant: 'dark', delay: 3000 });
+                    }
+                } else {
+                    alert(json.message || 'Chưa bỏ được bình chọn. Vui lòng thử lại.');
+                }
+            } catch (_) {
+                alert('Mất kết nối — chưa bỏ được bình chọn. Vui lòng thử lại.');
             }
         },
 
@@ -335,8 +406,14 @@
             const p = payload.poll;
             const preserveMine = payload.eventType !== 'created';
             renderPollForTeam(p.teamId, p, preserveMine);
-            if (window.XballRealtime && payload.eventType === 'voted' && payload.actorName) {
-                window.XballRealtime.showToast('Cập nhật bình chọn', `${payload.actorName} vừa bình chọn trong "${p.question}"`, { variant: 'dark', delay: 2800 });
+            if (window.XballRealtime && payload.actorName) {
+                if (payload.eventType === 'voted') {
+                    window.XballRealtime.showToast('Cập nhật bình chọn', `${payload.actorName} vừa bình chọn trong "${p.question}"`, { variant: 'dark', delay: 2600 });
+                } else if (payload.eventType === 'unvoted') {
+                    window.XballRealtime.showToast('Cập nhật bình chọn', `${payload.actorName} vừa bỏ bình chọn trong "${p.question}"`, { variant: 'dark', delay: 2600 });
+                } else if (payload.eventType === 'option_added') {
+                    window.XballRealtime.showToast('Phương án mới', `${payload.actorName} vừa thêm phương án vào "${p.question}"`, { variant: 'dark', delay: 2600 });
+                }
             }
         },
 
@@ -360,12 +437,12 @@
         }
     };
 
-    // Giữ alias tương thích ngược
     window.voteTeamPoll = function (pollId, optionId) { window.XballPoll.toggleOption(pollId, optionId); };
     window.closeTeamPoll = function (pollId) { window.XballPoll.closePoll(pollId); };
 
-    // Khởi tạo dữ liệu ban đầu ngay khi DOM sẵn sàng
     function hydrateAllHosts() {
+        const rt = window.XballRealtime || window.AloBallRealtime;
+
         document.querySelectorAll('.js-zalo-poll-host').forEach(function (host) {
             const raw = host.getAttribute('data-initial-poll');
             const teamId = host.getAttribute('data-team-id');
@@ -375,18 +452,26 @@
                     renderPollForTeam(teamId, poll, false);
                 } catch (_) { }
             }
+            if (teamId && !joinedTeamSet.has(teamId)) {
+                joinedTeamSet.add(teamId);
+                if (rt && typeof rt.joinTeam === 'function') {
+                    rt.joinTeam(teamId);
+                }
+            }
         });
 
-        // Đăng ký lắng nghe SignalR real-time ngay khi XballRealtime sẵn sàng
-        const rt = window.XballRealtime || window.AloBallRealtime;
         if (rt && typeof rt.on === 'function') {
             rt.on('TeamPollUpdated', function (payload) {
                 window.XballPoll.applyRealtimeUpdate(payload);
             });
-            if (typeof rt.start === 'function') {
-                rt.start();
-            }
         }
+
+        // Đồng bộ lại ngay khi người dùng quay lại tab (phòng trường hợp trình duyệt tạm ngủ WebSocket)
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') {
+                joinedTeamSet.forEach(function (tid) { refreshLatestPoll(tid); });
+            }
+        });
     }
 
     if (document.readyState === 'loading') {
